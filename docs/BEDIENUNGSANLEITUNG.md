@@ -15,6 +15,7 @@ Sprachsteuerung, Uhr und Weboberfläche. Die Installation steht in der
 7. [Die Weboberfläche](#7-die-weboberfläche)
 8. [Sichern und Wiederherstellen](#8-sichern-und-wiederherstellen)
 9. [Tipps und häufige Fragen](#9-tipps-und-häufige-fragen)
+10. [Musik über Music Assistant](#10-musik-über-music-assistant)
 
 ---
 
@@ -256,6 +257,10 @@ Sonst wacht der Echo ständig auf.
 
 Siehe [Abschnitt 6](#6-klang-equalizer).
 
+### 7.7 🎵 Music Assistant
+
+Siehe [Abschnitt 10](#10-musik-über-music-assistant).
+
 ---
 
 ## 8. Sichern und Wiederherstellen
@@ -299,3 +304,41 @@ Echo Radio danach von selbst wieder nach vorne.
 
 **Wie bekomme ich die Amazon-Software zurück?**
 Über die in TWRP angelegte Sicherung. Siehe den XDA-Thread in der [Installationsanleitung](INSTALLATION.md).
+
+---
+
+## 10. Musik über Music Assistant
+
+Wer [Music Assistant](https://music-assistant.io) (ab Version 2.10) betreibt, kann dessen Mediathek
+direkt am Echo durchsuchen und abspielen. Echo Radio ist dabei nur die Fernbedienung: Music Assistant
+holt die Musik von den angebundenen Diensten (z. B. Apple Music, Spotify, eigene Dateien) und spielt
+sie auf einem seiner Lautsprecher ab.
+
+### Verbinden
+
+1. Weboberfläche öffnen, **🎵 Music Assistant** antippen.
+2. Adresse (z. B. `http://192.168.1.25:8095`), Benutzername und Passwort eintragen, **Verbinden**.
+   Das Passwort wird nicht gespeichert, nur ein Zugangsschlüssel, den Music Assistant ausstellt.
+3. Auf dem Startbildschirm erscheint der Knopf **Musik**.
+4. Unter **Spielen auf** den Lautsprecher wählen.
+5. Mit **Verbindung testen** prüfen, ob alle Funktionen antworten.
+
+### Der Echo Show als Lautsprecher
+
+Soll die Musik aus dem Echo Show selbst kommen, den Haken **Webplayer … im Hintergrund laufen lassen**
+setzen. Dann läuft der Webplayer von Music Assistant unsichtbar in Echo Radio. Einmalig am Echo:
+**Musik** → Lautsprecher-Knopf oben → **Webplayer anmelden**, dort bei Music Assistant anmelden und
+**Fertig** tippen. Danach erscheint der Echo in Music Assistant als „Web (Chrome on Android)“ und kann
+unter **Spielen auf** gewählt werden.
+
+### Das Musik-Popup
+
+- **Suchfeld** oben: Songs, Alben, Playlists. Links stehen die Songs (▶ abspielen, + als Nächstes),
+  rechts Alben und Playlists. ✕ leert die Suche.
+- **Reiter**: Playlists, Alben, Zuletzt gespielt, Lieblingssongs. Antippen einer Kachel spielt sie ab.
+- **Mini-Player** unten: Zurück, Pause/Weiter, Nächster Titel. Antippen des Titels oder ⌃ öffnet die
+  große Ansicht mit Spulen, Zufall, Wiederholen und Lautstärke.
+- **Lautsprecher-Knopf** oben rechts wechselt das Ziel.
+- Startet man einen Radiosender oder sagt „Alexa, Stopp“, hält Echo Radio die Musik in Music
+  Assistant an. Umgekehrt stoppt das Radio, sobald im Popup etwas gespielt wird.
+- Per Sprache öffnet „Alexa, spiel Musik“ das Popup (wenn der Knopf „Musik“ heißt).

@@ -338,6 +338,70 @@ final class WebServer implements Runnable {
                     return json(200, AppSettings.load(context).toJson(context));
                 }
                 break;
+            case "/api/ma":
+                if ("GET".equals(m)) {
+                    return json(200, maStatus());
+                }
+                if ("PUT".equals(m) || "POST".equals(m)) {
+                    JSONObject b = new JSONObject(req.bodyText());
+                    if (b.has("playerId")) {
+                        MaClient.setPlayer(context, b.optString("playerId"), b.optString("playerName"));
+                    }
+                    if (b.has("webPlayer")) {
+                        MaClient.setWebPlayer(context, b.optBoolean("webPlayer"));
+                    }
+                    context.sendBroadcast(new Intent(AppSettings.ACTION_CHANGED).setPackage(context.getPackageName()));
+                    return json(200, maStatus());
+                }
+                break;
+            case "/api/ma/login":
+                if ("POST".equals(m)) {
+                    JSONObject b = new JSONObject(req.bodyText());
+                    try {
+                        MaClient.login(context, b.optString("url"), b.optString("user"), b.optString("password"));
+                    } catch (IOException e) {
+                        return json(400, error(e.getMessage()));
+                    }
+                    addMusicTile();
+                    context.sendBroadcast(new Intent(AppSettings.ACTION_CHANGED).setPackage(context.getPackageName()));
+                    return json(200, maStatus());
+                }
+                break;
+            case "/api/ma/logout":
+                if ("POST".equals(m)) {
+                    MaClient.logout(context);
+                    context.sendBroadcast(new Intent(AppSettings.ACTION_CHANGED).setPackage(context.getPackageName()));
+                    return json(200, maStatus());
+                }
+                break;
+            case "/api/ma/players":
+                if ("GET".equals(m)) {
+                    try {
+                        JSONArray all = MaClient.list(MaClient.call(context, "players/all"));
+                        JSONArray out = new JSONArray();
+                        for (int i = 0; i < all.length(); i++) {
+                            JSONObject p = all.optJSONObject(i);
+                            if (p == null || p.optBoolean("hide_in_ui")) {
+                                continue;
+                            }
+                            out.put(new JSONObject()
+                                    .put("id", p.optString("player_id"))
+                                    .put("name", p.optString("name"))
+                                    .put("available", p.optBoolean("available", true))
+                                    .put("provider", p.optString("provider"))
+                                    .put("state", p.optString("playback_state")));
+                        }
+                        return json(200, new JSONObject().put("players", out));
+                    } catch (IOException e) {
+                        return json(502, error(e.getMessage()));
+                    }
+                }
+                break;
+            case "/api/ma/test":
+                if ("POST".equals(m)) {
+                    return json(200, maTest());
+                }
+                break;
             case "/api/backlight/test":
                 if ("POST".equals(m)) {
                     Backlight.off(context);
@@ -452,6 +516,80 @@ final class WebServer implements Runnable {
                 .put("defaults", VoiceWords.toJson(VoiceCommands.Words.defaults())));
     }
 
+    private JSONObject maStatus() throws JSONException {
+        return new JSONObject()
+                .put("configured", MaClient.configured(context))
+                .put("url", MaClient.url(context))
+                .put("user", MaClient.user(context))
+                .put("playerId", MaClient.playerId(context))
+                .put("playerName", MaClient.playerName(context))
+                .put("webPlayer", MaClient.webPlayer(context))
+                .put("webPlayerRunning", MaWebPlayer.running())
+                .put("state", MaClient.state);
+    }
+
+    /** Probiert jeden Befehl, den Echo Radio benutzt, einmal aus. */
+    private JSONObject maTest() throws JSONException {
+        JSONArray results = new JSONArray();
+        String q = MaClient.playerId(context);
+        Object[][] tests = {
+                {"players/all", new JSONObject()},
+                {"music/playlists/library_items", new JSONObject().put("limit", 1).put("order_by", "sort_name")},
+                {"music/albums/library_items", new JSONObject().put("limit", 1)},
+                {"music/tracks/library_items", new JSONObject().put("favorite", true).put("limit", 1)},
+                {"music/recently_played_items", new JSONObject().put("limit", 1)},
+                {"music/search", new JSONObject().put("search_query", "love")
+                        .put("media_types", new JSONArray().put("track")).put("limit", 1)},
+                {"player_queues/get", new JSONObject().put("queue_id", q)},
+                {"players/get", new JSONObject().put("player_id", q)},
+        };
+        for (Object[] t : tests) {
+            String cmd = (String) t[0];
+            JSONObject r = new JSONObject().put("command", cmd);
+            if (cmd.startsWith("player") && !cmd.equals("players/all") && q.isEmpty()) {
+                results.put(r.put("ok", false).put("info", "kein Lautsprecher gewählt"));
+                continue;
+            }
+            try {
+                Object res = MaClient.call(context, cmd, (JSONObject) t[1]);
+                String info;
+                if (res instanceof JSONArray) {
+                    info = ((JSONArray) res).length() + " Einträge";
+                } else if (res instanceof JSONObject) {
+                    JSONObject o = (JSONObject) res;
+                    info = o.has("items") ? o.optJSONArray("items").length() + " Einträge"
+                            : o.has("tracks") ? o.optJSONArray("tracks").length() + " Treffer"
+                            : o.has("state") ? "Zustand: " + o.optString("state")
+                            : o.has("playback_state") ? "Zustand: " + o.optString("playback_state")
+                            : "ok";
+                } else {
+                    info = String.valueOf(res);
+                }
+                results.put(r.put("ok", true).put("info", info));
+            } catch (IOException e) {
+                results.put(r.put("ok", false).put("info", e.getMessage()));
+            }
+        }
+        return new JSONObject().put("results", results);
+    }
+
+    /** Nach dem ersten Verbinden einen Knopf "Musik" anlegen, falls es keinen gibt. */
+    private void addMusicTile() {
+        List<Tile> tiles = TileStore.load(context);
+        for (Tile t : tiles) {
+            if (Tile.MUSIC.equals(t.type)) {
+                return;
+            }
+        }
+        Tile t = Tile.create();
+        t.type = Tile.MUSIC;
+        t.label = "Musik";
+        t.color = 0xFFFA2D48;
+        tiles.add(t);
+        TileStore.save(context, tiles);
+        TileStore.notifyChanged(context);
+    }
+
     private JSONObject status() throws JSONException {
         JSONObject o = new JSONObject();
         String id = PlayerService.currentId;
@@ -478,6 +616,11 @@ final class WebServer implements Runnable {
                 if (Tile.APP.equals(t.type)) {
                     return json(409, error("Apps lassen sich nur direkt am Echo starten"));
                 }
+                if (Tile.MUSIC.equals(t.type)) {
+                    context.sendBroadcast(new Intent(MainActivity.ACTION_OPEN_MUSIC).setPackage(context.getPackageName()));
+                    return json(200, new JSONObject().put("ok", true));
+                }
+                MaClient.pauseAsync(context);
                 PlayerService.play(context, t);
                 return json(200, new JSONObject().put("ok", true));
             }

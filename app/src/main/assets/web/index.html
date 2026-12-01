@@ -115,7 +115,7 @@
   .chip input, .chips .add { border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; font: inherit; width: 150px; }
   .heard { background: #f7f9fb; border-radius: 8px; padding: 8px 12px; width: 100%; }
   @media (max-width: 700px) { .wgroup { grid-template-columns: 1fr; } }
-  #wordsBtn.open { border-color: var(--blue); color: var(--blue); }
+  #maBtn.open, #wordsBtn.open { border-color: var(--blue); color: var(--blue); }
   .bg-preview { width: 192px; height: 120px; border-radius: 10px; border: 1px solid var(--line);
     background-size: cover; background-position: center; position: relative; overflow: hidden; flex: none; }
   .bg-preview .shade { position: absolute; inset: 0; background: #000; }
@@ -131,6 +131,7 @@
   <div class="brand">Echo Radio</div>
   <div class="now"><span class="dot" id="nowDot"></span><span id="nowText">Verbinde …</span></div>
   <button class="btn small" id="voiceBtn" title="Sprachsteuerung">🎤 …</button>
+  <button class="btn small" id="maBtn" title="Music Assistant verbinden">🎵 Music Assistant</button>
   <button class="btn small" id="wordsBtn" title="Befehlswörter der Sprachsteuerung">🗣 Wörter</button>
   <button class="btn small" id="eqBtn" title="Equalizer">🎚 Klang</button>
   <button class="btn small" id="displayBtn" title="Display-Einstellungen">🖥 Display</button>
@@ -141,6 +142,37 @@
 <div class="banner hidden" id="banner">
   <span id="bannerText"></span>
   <button class="btn small" id="reloadBtn">Neu laden</button>
+</div>
+
+<div class="settings hidden" id="maPanel">
+  <div class="panel">
+    <h2>Music Assistant</h2>
+    <div id="maLogin" class="eq-row" style="width:100%;align-items:flex-end">
+      <div class="field"><label for="maUrl">Adresse</label>
+        <input type="text" id="maUrl" class="input" placeholder="http://192.168.1.25:8095"></div>
+      <div class="field"><label for="maUser">Benutzername</label>
+        <input type="text" id="maUser" class="input" autocomplete="username"></div>
+      <div class="field"><label for="maPass">Passwort</label>
+        <input type="password" id="maPass" class="input" autocomplete="current-password"></div>
+      <button class="btn small" id="maConnect">Verbinden</button>
+    </div>
+    <div id="maConnected" class="hidden" style="width:100%;display:grid;gap:14px">
+      <div class="eq-row">✓ Verbunden mit <b id="maInfo"></b>
+        <button class="btn small" id="maLogout">Abmelden</button></div>
+      <div class="eq-row">
+        <label for="maPlayer">Spielen auf</label>
+        <select id="maPlayer" style="width:auto;min-width:260px"></select>
+        <button class="btn small" id="maReload">Liste aktualisieren</button>
+      </div>
+      <label><input type="checkbox" id="maWeb"> Echo Show als Lautsprecher: Webplayer von Music Assistant im Hintergrund laufen lassen</label>
+      <p class="note" style="margin:0">Der Webplayer meldet sich in Music Assistant als „Web (Chrome on Android)“.
+        Einmalig am Echo anmelden: Musik-Knopf → Lautsprecher-Knopf oben → „Webplayer anmelden“.
+        Danach diesen Lautsprecher oben auswählen.</p>
+      <div class="eq-row"><button class="btn small" id="maTest">Verbindung testen</button></div>
+      <div id="maTestOut" class="note" style="margin:0"></div>
+    </div>
+    <span class="save-state" id="maState"></span>
+  </div>
 </div>
 
 <div class="settings hidden" id="wordsPanel">
@@ -244,6 +276,7 @@ const TYPES = [
   { id: "rss", name: "Neueste Folge aus Podcast-Feed", hint: "https://… Feed-Adresse" },
   { id: "search", name: "Sender suchen (radio-browser.info)", hint: "Sendername, z. B. Brillux Radio" },
   { id: "app", name: "App oder Webseite öffnen", hint: "Paketname oder https://… (mehrere mit | trennen)" },
+  { id: "music", name: "Musik (Music Assistant: Suche, Playlists …)", hint: "nichts nötig – öffnet am Echo das Musik-Popup" },
 ];
 const PALETTE = ["#00A0E3", "#1565C0", "#00897B", "#43A047", "#7CB342", "#FDD835", "#FB8C00",
   "#E53935", "#D81B60", "#8E24AA", "#6D4C41", "#546E7A", "#FFFFFF", "#212121"];
@@ -549,6 +582,10 @@ function renderEditor() {
         if (cur && cur.type === "app") renderEditor();
       }).catch(() => { apps = null; });
     }
+  }
+  if (t.type === "music") {
+    value.disabled = true;
+    value.placeholder = type.hint;
   }
   box.append(valueField);
 
@@ -1056,6 +1093,95 @@ $("nightEnd").addEventListener("change", saveSettings);
 $("idleMode").addEventListener("change", () => {
   showIdle();
   saveSettings();
+});
+
+// ------------------------------------------------------------ Music Assistant
+
+function maMsg(text, err) {
+  const st = $("maState");
+  st.className = "save-state" + (err ? " err" : "");
+  st.textContent = text;
+}
+
+function renderMa(s) {
+  $("maLogin").classList.toggle("hidden", s.configured);
+  $("maConnected").classList.toggle("hidden", !s.configured);
+  $("maConnected").style.display = s.configured ? "grid" : "none";
+  if (!s.configured) {
+    if (s.url) $("maUrl").value = s.url;
+    if (s.user) $("maUser").value = s.user;
+    return;
+  }
+  $("maInfo").textContent = s.url + " als " + s.user;
+  $("maWeb").checked = !!s.webPlayer;
+  loadMaPlayers(s);
+}
+
+async function loadMaPlayers(s) {
+  const sel = $("maPlayer");
+  sel.replaceChildren(el("option", { value: "", text: "Lädt …" }));
+  try {
+    const d = await api("GET", "/api/ma/players");
+    sel.replaceChildren(el("option", { value: "", text: "— Lautsprecher wählen —" }),
+      ...d.players.map((p) => el("option", { value: p.id, text: p.name + (p.available ? "" : " (nicht verfügbar)") })));
+    sel.value = s.playerId || "";
+  } catch (e) {
+    sel.replaceChildren(el("option", { value: "", text: "Fehler: " + e.message }));
+  }
+}
+
+async function loadMa() {
+  try {
+    renderMa(await api("GET", "/api/ma"));
+    maMsg("");
+  } catch (e) {
+    maMsg("Konnte nicht laden: " + e.message, true);
+  }
+}
+
+$("maBtn").addEventListener("click", () => {
+  const box = $("maPanel");
+  box.classList.toggle("hidden");
+  $("maBtn").classList.toggle("open", !box.classList.contains("hidden"));
+  if (!box.classList.contains("hidden")) loadMa();
+});
+$("maConnect").addEventListener("click", async () => {
+  maMsg("Verbindet …");
+  try {
+    const s = await api("POST", "/api/ma/login", { url: $("maUrl").value, user: $("maUser").value, password: $("maPass").value });
+    $("maPass").value = "";
+    renderMa(s);
+    maMsg("✓ Verbunden – auf dem Echo gibt es jetzt den Knopf „Musik“");
+  } catch (e) {
+    maMsg("Fehler: " + e.message, true);
+  }
+});
+$("maLogout").addEventListener("click", async () => {
+  if (!confirm("Von Music Assistant abmelden?")) return;
+  renderMa(await api("POST", "/api/ma/logout"));
+  maMsg("Abgemeldet");
+});
+$("maReload").addEventListener("click", () => loadMa());
+$("maPlayer").addEventListener("change", async () => {
+  const sel = $("maPlayer");
+  const name = sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.replace(" (nicht verfügbar)", "") : "";
+  await api("PUT", "/api/ma", { playerId: sel.value, playerName: sel.value ? name : "" });
+  maMsg("✓ Gespeichert");
+});
+$("maWeb").addEventListener("change", async () => {
+  await api("PUT", "/api/ma", { webPlayer: $("maWeb").checked });
+  maMsg("✓ Gespeichert");
+});
+$("maTest").addEventListener("click", async () => {
+  const out = $("maTestOut");
+  out.textContent = "Teste …";
+  try {
+    const d = await api("POST", "/api/ma/test");
+    out.replaceChildren(...d.results.map((r) =>
+      el("div", { text: (r.ok ? "✓ " : "✗ ") + r.command + " – " + r.info })));
+  } catch (e) {
+    out.textContent = "Fehler: " + e.message;
+  }
 });
 
 // ------------------------------------------------------------ Woerter der Sprachsteuerung

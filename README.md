@@ -23,6 +23,13 @@ Ohne Amazon-Konto, ohne Cloud. Die Spracherkennung läuft vollständig auf dem G
 - Automatisches Neuverbinden bei WLAN-Aussetzern, sanfter Senderwechsel ohne Knacken
 - Equalizer mit Voreinstellungen
 
+**Musik über Music Assistant** (optional)
+- Knopf „Musik“ öffnet ein Popup mit Suche, Playlists, Alben, Zuletzt gespielt und Lieblingssongs
+- Mini-Player und große „Läuft gerade“-Ansicht mit Spulen, Zufall, Wiederholen und Lautstärke
+- Spielt auf jedem Lautsprecher, den [Music Assistant](https://music-assistant.io) kennt, auch auf dem
+  Echo Show selbst (über den Webplayer von Music Assistant)
+- Echo Radio steuert nur; Musikdienste wie Apple Music bindet Music Assistant an
+
 **Sprachsteuerung (offline)**
 - „Alexa, spiel …“, „Alexa, Stopp“, „Alexa, lauter/leiser“, „Alexa, Lautstärke 5“
 - Erkennung mit [Vosk](https://alphacephei.com/vosk/) direkt auf dem Echo, kein Internet nötig

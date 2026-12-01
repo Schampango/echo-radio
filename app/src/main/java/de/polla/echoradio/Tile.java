@@ -14,6 +14,7 @@ final class Tile {
     static final String RSS = "rss";        // Podcast-Feed, neueste Folge
     static final String SEARCH = "search";  // Sendername bei radio-browser.info
     static final String APP = "app";        // andere App starten (oder Webseite)
+    static final String MUSIC = "music";    // Musik-Popup (Music Assistant)
 
     static final int DEFAULT_COLOR = 0xFF00A0E3;
     /** Logo-Groesse in Prozent des Knopfs; 60 % bleibt auch eckig innerhalb des gelben Rings. */

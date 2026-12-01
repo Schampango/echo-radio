@@ -80,18 +80,20 @@ public class MainActivity extends Activity {
             0xFFFFFFFF, 0xFF212121,
     };
 
-    private static final String[] TYPES = {Tile.STREAM, Tile.RSS, Tile.SEARCH, Tile.APP};
+    private static final String[] TYPES = {Tile.STREAM, Tile.RSS, Tile.SEARCH, Tile.APP, Tile.MUSIC};
     private static final String[] TYPE_NAMES = {
             "Radio-Stream (Adresse)",
             "Neueste Folge aus Podcast-Feed (z. B. Nachrichten)",
             "Sender suchen (radio-browser.info)",
             "App oder Webseite öffnen",
+            "Musik (Music Assistant: Suche, Playlists, Apple Music …)",
     };
     private static final String[] TYPE_HINTS = {
             "https://… Stream-Adresse",
             "https://… Feed-Adresse",
             "Sendername, z. B. Brillux Radio",
             "Paketname oder https://… – oder „App auswählen“",
+            "nichts nötig – öffnet das Musik-Popup",
     };
 
     /** Hoechstens so viele Knoepfe pro Seite. */
@@ -100,6 +102,8 @@ public class MainActivity extends Activity {
     private static final int REQUEST_IMPORT = 2;
     private static final int REQUEST_MICROPHONE = 3;
     private static final int REQUEST_BACKGROUND = 4;
+    /** Musik-Popup oeffnen (Sprachbefehl, Weboberflaeche). */
+    static final String ACTION_OPEN_MUSIC = "de.polla.echoradio.OPEN_MUSIC";
 
     private List<Tile> tiles;
     /** Revision der Knoepfe, die gerade angezeigt werden. */
@@ -176,10 +180,14 @@ public class MainActivity extends Activity {
                     listeningFrame.show(mode);
                 }
                 onVoice(mode);
+            } else if (ACTION_OPEN_MUSIC.equals(intent.getAction())) {
+                wake();
+                openMusic();
             } else if (AppSettings.ACTION_CHANGED.equals(intent.getAction())
                     || NightMode.ACTION_CHANGED.equals(intent.getAction())) {
                 settings = AppSettings.load(MainActivity.this);
                 applyBackground();
+                MaWebPlayer.update(MainActivity.this);
                 boolean wasNight = night;
                 night = NightMode.isNight(settings);
                 if (night && !wasNight) {
@@ -243,6 +251,7 @@ public class MainActivity extends Activity {
         filter.addAction(VoiceService.ACTION_LISTENING);
         filter.addAction(AppSettings.ACTION_CHANGED);
         filter.addAction(NightMode.ACTION_CHANGED);
+        filter.addAction(ACTION_OPEN_MUSIC);
         registerReceiver(stateReceiver, filter);
         // Waehrend die App im Hintergrund war, kann im Browser etwas geaendert worden sein
         if (TileStore.revision(this) != knownRevision) {
@@ -274,6 +283,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         background.shutdownNow();
+        MaWebPlayer.destroy();
         super.onDestroy();
     }
 
@@ -331,6 +341,10 @@ public class MainActivity extends Activity {
             // Beim Bearbeiten nicht stoeren
             scheduleDim(dimDelaySeconds() * 1000L);
             return;
+        }
+        if (musicPopup != null && musicPopup.isShowing()) {
+            // Popup schliessen, damit Uhr bzw. dunkles Display sichtbar werden
+            musicPopup.dismiss();
         }
         if (!dimmed && dimDelaySeconds() > 0) {
             dimmed = true;
@@ -545,6 +559,8 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         outer.addView(root, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // Webplayer von Music Assistant (Echo Show als Lautsprecher), unsichtbar
+        MaWebPlayer.attach(this, outer);
         dimOverlay = new View(this);
         dimOverlay.setBackgroundColor(Color.BLACK);
         dimOverlay.setAlpha(0f);
@@ -1073,6 +1089,10 @@ public class MainActivity extends Activity {
     // ---------------------------------------------------------------- Abspielen
 
     private void onTile(Tile t) {
+        if (Tile.MUSIC.equals(t.type)) {
+            openMusic();
+            return;
+        }
         if (Tile.APP.equals(t.type)) {
             stopPlayback();
             launch(t);
@@ -1082,7 +1102,23 @@ public class MainActivity extends Activity {
             stopPlayback();
             return;
         }
+        // Laeuft Musik ueber Music Assistant, die anhalten
+        MaClient.pauseAsync(this);
         PlayerService.play(this, t);
+    }
+
+    private MusicPopup musicPopup;
+
+    private void openMusic() {
+        if (musicPopup != null && musicPopup.isShowing()) {
+            return;
+        }
+        if (!MaClient.configured(this)) {
+            MusicPopup.open(this, null);
+            return;
+        }
+        musicPopup = new MusicPopup(this, this::wake);
+        musicPopup.show();
     }
 
     private void stopPlayback() {
@@ -1363,7 +1399,7 @@ public class MainActivity extends Activity {
                     labelEdit.setError("Bitte eine Beschriftung eingeben");
                     return;
                 }
-                if (value.isEmpty()) {
+                if (value.isEmpty() && !Tile.MUSIC.equals(TYPES[selected[0]])) {
                     valueEdit.setError("Bitte ein Ziel eingeben");
                     return;
                 }

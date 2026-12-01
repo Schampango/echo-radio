@@ -21,6 +21,11 @@ final class Http {
             super("HTTP " + code);
             this.code = code;
         }
+
+        StatusException(int code, String detail) {
+            super("HTTP " + code + (detail == null || detail.isEmpty() ? "" : ": " + detail));
+            this.code = code;
+        }
     }
 
     /** Etwas Gesuchtes existiert nicht (kein Neuversuch sinnvoll). */

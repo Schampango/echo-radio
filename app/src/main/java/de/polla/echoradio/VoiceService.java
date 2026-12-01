@@ -543,6 +543,7 @@ public class VoiceService extends Service implements RecognitionListener {
             case STOP:
                 finishCommand(ListeningFrame.OK);
                 PlayerService.stop(this);
+                MaClient.pauseAsync(this);
                 toast("⏹ Stopp");
                 return;
             case VOLUME_UP:
@@ -618,7 +619,13 @@ public class VoiceService extends Service implements RecognitionListener {
     private void start(Tile tile) {
         toast("▶ " + tile.displayName());
         if (!Tile.APP.equals(tile.type)) {
-            PlayerService.play(this, tile);
+            if (Tile.MUSIC.equals(tile.type)) {
+                // "Alexa, Musik": Popup oeffnen
+                sendBroadcast(new Intent(MainActivity.ACTION_OPEN_MUSIC).setPackage(getPackageName()));
+            } else {
+                MaClient.pauseAsync(this);
+                PlayerService.play(this, tile);
+            }
             return;
         }
         PlayerService.stop(this);
