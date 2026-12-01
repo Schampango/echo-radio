@@ -338,6 +338,14 @@ final class WebServer implements Runnable {
                     return json(200, AppSettings.load(context).toJson(context));
                 }
                 break;
+            case "/api/backlight/test":
+                if ("POST".equals(m)) {
+                    Backlight.off(context);
+                    new android.os.Handler(android.os.Looper.getMainLooper())
+                            .postDelayed(() -> Backlight.on(context), 3000);
+                    return json(200, new JSONObject().put("ok", true));
+                }
+                break;
             case "/api/eq":
                 if ("GET".equals(m)) {
                     return json(200, Eq.toJson(context));

@@ -130,14 +130,12 @@ adb shell appops set de.polla.echoradio SYSTEM_ALERT_WINDOW allow
 Beides geht auch ohne Computer: Beim ersten Start fragt die App nach dem Mikrofon (*Zulassen*),
 „Über anderen Apps einblenden“ findest du unter *Einstellungen → Apps → Echo Radio*.
 
-Optional für die **Nachtschaltung** (Display nachts ganz aus): Die App braucht dafür die
-Android-Berechtigung „Bildschirm sperren“, sonst nichts.
-
-```bash
-adb shell dpm set-active-admin de.polla.echoradio/.ScreenAdmin
-```
-
-Alternativ am Echo unter *Bearbeiten → Display → Berechtigung erteilen*.
+Optional, damit die App die **Hintergrundbeleuchtung ganz abschalten** kann (Nachtschaltung,
+Helligkeit 0 %): Sie verbindet sich dafür über „ADB über Netzwerk“ mit dem Echo selbst.
+- In den Entwickleroptionen **„ADB über Netzwerk“** eingeschaltet lassen.
+- Falls nötig auch **„Gerootetes Debugging“** einschalten (die App versucht dann selbst `adb root`).
+- In der Weboberfläche unter **🖥 Display → „Beleuchtung testen“** tippen und am Echo die Frage
+  „USB-Debugging zulassen?“ mit „Immer zulassen“ bestätigen.
 
 ### 4.2 Als Startbildschirm festlegen
 
@@ -200,9 +198,9 @@ Weboberfläche → **Sicherung herunterladen**.
 ## 6. Deinstallieren
 
 ```bash
-# nur falls die Nachtschaltung-Berechtigung erteilt wurde, sonst lässt Android nicht deinstallieren
-adb shell dpm remove-active-admin de.polla.echoradio/.ScreenAdmin
 adb uninstall de.polla.echoradio
+# nur bei alten Versionen (1.11–1.14) nötig, falls Android die Deinstallation verweigert:
+# adb shell dpm remove-active-admin de.polla.echoradio/.ScreenAdmin
 ```
 
 Danach fragt Android beim nächsten Druck auf Home nach einem anderen Startbildschirm.

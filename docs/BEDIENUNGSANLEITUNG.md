@@ -114,12 +114,15 @@ für die App vollständig geschlossen.
 - **Zurück zur Radio-App** (ab Werk aus): Hast du eine andere App geöffnet, holt sich Echo Radio
   nach der eingestellten Zeit wieder nach vorne. Die Zeit zählt ab dem Wechsel in die andere App.
 
-- **Nachtschaltung** (ab Werk aus): In der eingestellten Zeit, z. B. 02:00 bis 08:00, geht das
-  Display **ganz aus**. Radio und Sprachsteuerung laufen weiter. Mit der Taste oben am Echo lässt es sich
-  nachts kurz einschalten; nach der Abdunkel-Zeit (mindestens 1 Minute) geht es wieder aus.
-  Morgens schaltet es sich von selbst ein. Dafür braucht die App einmalig die Berechtigung
-  „Bildschirm sperren“ (siehe [Installationsanleitung](INSTALLATION.md#41-berechtigungen-erteilen));
-  ohne sie wird das Display nachts nur schwarz.
+- **Beleuchtung ganz aus:** Steht „Helligkeit abgedunkelt“ auf 0 % und ist die Uhr aus, schaltet die
+  App beim Abdunkeln die Hintergrundbeleuchtung **ganz ab**. Das Display ist dann wirklich schwarz,
+  reagiert aber weiter auf Berührung: Antippen macht es wieder hell.
+- **Nachtschaltung** (ab Werk aus): In der eingestellten Zeit, z. B. 02:00 bis 08:00, geht die
+  Beleuchtung immer ganz aus, auch mit Uhr. Radio und Sprachsteuerung laufen weiter. Antippen oder
+  „Alexa“ macht das Display kurz hell; nach der Abdunkel-Zeit (mindestens 1 Minute) geht es wieder aus.
+- Zum Schalten der Beleuchtung verbindet sich die App über „ADB über Netzwerk“ mit dem Echo selbst.
+  Beim ersten Mal fragt der Echo **„USB-Debugging zulassen?“**: „Immer zulassen“ anhaken und OK.
+  Mit **„Beleuchtung testen“** (Display-Einstellungen) lässt sich das tagsüber erledigen.
 
 **Einstellen:** am Echo unter *Bearbeiten → Display* oder in der Weboberfläche unter **🖥 Display**.
 Den **Hintergrund** änderst du am Echo über *Display → Hintergrund ändern …* (Farbe wählen oder Bild aus

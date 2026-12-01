@@ -2,18 +2,15 @@ package de.polla.echoradio;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;
-import android.app.admin.DevicePolicyManager;
 import android.content.BroadcastReceiver;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.os.PowerManager;
 import android.util.Log;
 import java.util.Calendar;
 
 /**
- * Nachtschaltung: Display zur eingestellten Zeit ganz aus, morgens wieder an.
- * Ausschalten geht nur als Geraeteadministrator ("Bildschirm sperren"), siehe {@link ScreenAdmin}.
+ * Nachtschaltung: zur eingestellten Zeit geht die Hintergrundbeleuchtung ganz aus
+ * ({@link Backlight}), morgens wieder an. Antippen weckt das Display kurz auf.
  * Radio und Sprachsteuerung laufen nachts weiter.
  */
 public final class NightMode extends BroadcastReceiver {
@@ -23,16 +20,6 @@ public final class NightMode extends BroadcastReceiver {
     static final String ACTION_END = "de.polla.echoradio.NIGHT_END";
     /** An die App: Nacht hat begonnen oder ist vorbei. */
     static final String ACTION_CHANGED = "de.polla.echoradio.NIGHT_CHANGED";
-
-    /** Darf die App das Display ausschalten? */
-    static boolean canTurnOff(Context c) {
-        DevicePolicyManager dpm = c.getSystemService(DevicePolicyManager.class);
-        return dpm != null && dpm.isAdminActive(admin(c));
-    }
-
-    static ComponentName admin(Context c) {
-        return new ComponentName(c, ScreenAdmin.class);
-    }
 
     static boolean isNight(Context c) {
         return isNight(AppSettings.load(c));
@@ -84,47 +71,10 @@ public final class NightMode extends BroadcastReceiver {
         return c.getTimeInMillis();
     }
 
-    /** Display aus. Ohne Berechtigung false (dann dunkelt die App nur ab). */
-    static boolean turnOff(Context c) {
-        if (!canTurnOff(c)) {
-            return false;
-        }
-        try {
-            c.getSystemService(DevicePolicyManager.class).lockNow();
-            return true;
-        } catch (SecurityException e) {
-            Log.w(TAG, "Display ausschalten nicht erlaubt", e);
-            return false;
-        }
-    }
-
-    /** Display an und Radio-App nach vorne. */
-    @SuppressWarnings("deprecation")
-    static void turnOn(Context c) {
-        PowerManager pm = c.getSystemService(PowerManager.class);
-        PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK
-                | PowerManager.ACQUIRE_CAUSES_WAKEUP | PowerManager.ON_AFTER_RELEASE, "EchoRadio:morning");
-        wl.acquire(5000);
-        try {
-            c.startActivity(new Intent(c, MainActivity.class)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
-        } catch (RuntimeException e) {
-            Log.w(TAG, "Radio-App nicht gestartet", e);
-        }
-    }
-
     @Override
     public void onReceive(Context c, Intent intent) {
-        String action = intent.getAction();
-        if (ACTION_START.equals(action)) {
-            Log.i(TAG, "Nachtschaltung: Display aus");
-            if (!turnOff(c)) {
-                Log.w(TAG, "Nachtschaltung: keine Berechtigung, Display wird nur abgedunkelt");
-            }
-        } else if (ACTION_END.equals(action)) {
-            Log.i(TAG, "Nachtschaltung: Display an");
-            turnOn(c);
-        }
+        // Die App schaltet die Beleuchtung selbst (Backlight), hier nur Bescheid geben
+        Log.i(TAG, ACTION_START.equals(intent.getAction()) ? "Nachtschaltung: Beginn" : "Nachtschaltung: Ende");
         c.sendBroadcast(new Intent(ACTION_CHANGED).setPackage(c.getPackageName()));
         // Wecker fuer die naechste Nacht
         schedule(c);

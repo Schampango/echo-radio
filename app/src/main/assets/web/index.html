@@ -184,9 +184,13 @@
     <div class="field"><label><input type="checkbox" id="nightOn"> Display nachts ganz ausschalten</label>
       <div class="eq-row" style="margin-top:6px">von <input type="time" id="nightStart" class="input" style="width:auto">
         bis <input type="time" id="nightEnd" class="input" style="width:auto"></div></div>
-    <p class="note warn hidden" id="nightHint" style="width:100%;margin:0">Zum Ausschalten braucht die App einmalig die Berechtigung „Bildschirm sperren“.
-      Ohne sie wird das Display nachts nur schwarz. Erteilen am Computer:
-      <code>adb shell dpm set-active-admin de.polla.echoradio/.ScreenAdmin</code></p>
+    <div class="eq-row" style="width:100%">
+      <button class="btn small" id="blTest">Beleuchtung testen (3 s aus)</button>
+      <span class="note" style="margin:0">Nachts und bei 0 % ohne Uhr geht die Beleuchtung ganz aus; Antippen weckt das Display.</span>
+    </div>
+    <p class="note warn hidden" id="nightHint" style="width:100%;margin:0">Beim ersten Ausschalten fragt der Echo
+      „USB-Debugging zulassen?“ – „Immer zulassen“ anhaken und OK. „ADB über Netzwerk“ muss in den Entwickleroptionen an sein.
+      Zustand: <b id="blState"></b></p>
     <div class="field" style="width:100%"><label>Hintergrund</label>
       <div class="eq-row" style="align-items:flex-start">
         <div class="bg-preview" id="bgPreview"><div class="shade" id="bgPreviewShade"></div>
@@ -860,7 +864,7 @@ const DIM_CHOICES = [0, 15, 30, 60, 120, 300, 600, 1800];
 const RETURN_CHOICES = [0, 1, 2, 5, 10, 30, 60];
 const dimName = (s) => s === 0 ? "nie" : s < 60 ? s + " Sekunden" : (s / 60) + (s === 60 ? " Minute" : " Minuten");
 const returnName = (m) => m === 0 ? "nie" : m + (m === 1 ? " Minute" : " Minuten");
-const levelName = (v) => +v === 0 ? ($("showClock").checked ? "minimal" : "schwarz") : v + " %";
+const levelName = (v) => +v === 0 ? ($("showClock").checked ? "minimal" : "Beleuchtung aus") : v + " %";
 
 function fillSelect(sel, choices, name, value) {
   const list = choices.includes(value) ? choices : [...choices, value].sort((a, b) => a - b);
@@ -878,7 +882,7 @@ async function loadSettings() {
     $("nightOn").checked = !!s.nightEnabled;
     $("nightStart").value = s.nightStart || "02:00";
     $("nightEnd").value = s.nightEnd || "08:00";
-    $("nightHint").classList.toggle("hidden", !s.nightEnabled || s.nightPossible !== false);
+    showBacklight(s);
     $("dimLevel").value = s.dimLevel;
     $("dimLevelText").textContent = levelName(s.dimLevel);
     $("settingsState").textContent = "";
@@ -901,9 +905,7 @@ async function saveSettings() {
       nightStart: $("nightStart").value,
       nightEnd: $("nightEnd").value,
     });
-    // Hinweis zur Berechtigung aktualisieren
-    const s = await api("GET", "/api/settings");
-    $("nightHint").classList.toggle("hidden", !s.nightEnabled || s.nightPossible !== false);
+    showBacklight(await api("GET", "/api/settings"));
     st.textContent = "✓ Gespeichert";
   } catch (e) {
     st.className = "save-state err";
@@ -921,6 +923,33 @@ $("dimSeconds").addEventListener("change", saveSettings);
 $("returnMinutes").addEventListener("change", saveSettings);
 $("dimLevel").addEventListener("input", () => { $("dimLevelText").textContent = levelName($("dimLevel").value); });
 $("dimLevel").addEventListener("change", saveSettings);
+// ------------------------------------------------------------ Beleuchtung
+
+function showBacklight(s) {
+  const needed = s.nightEnabled || (+s.dimLevel === 0 && s.showClock === false);
+  $("nightHint").classList.toggle("hidden", !needed || s.backlightWorks !== false);
+  $("blState").textContent = s.backlightState || "";
+}
+
+$("blTest").addEventListener("click", async () => {
+  const st = $("settingsState");
+  st.className = "save-state";
+  st.textContent = "Licht geht für 3 Sekunden aus – ggf. am Echo bestätigen …";
+  try {
+    await api("POST", "/api/backlight/test");
+    setTimeout(async () => {
+      const s = await api("GET", "/api/settings");
+      $("nightHint").classList.toggle("hidden", !!s.backlightWorks);
+      showBacklight(s);
+      if (!s.backlightWorks) $("nightHint").classList.remove("hidden");
+      st.textContent = s.backlightWorks ? "✓ Beleuchtung lässt sich schalten" : "Noch nicht freigegeben";
+    }, 6000);
+  } catch (e) {
+    st.className = "save-state err";
+    st.textContent = "Fehler: " + e.message;
+  }
+});
+
 // ------------------------------------------------------------ Hintergrund
 
 let bgState = null;

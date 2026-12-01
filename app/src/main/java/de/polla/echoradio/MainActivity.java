@@ -3,7 +3,6 @@ package de.polla.echoradio;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.TimePickerDialog;
-import android.app.admin.DevicePolicyManager;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -137,6 +136,8 @@ public class MainActivity extends Activity {
     private boolean night;
     /** Nachts so lange an, nachdem jemand das Display eingeschaltet hat (wenn Abdunkeln "nie"). */
     private static final int NIGHT_ON_SECONDS = 60;
+    /** Hintergrundbeleuchtung ist gerade per {@link Backlight} ausgeschaltet. */
+    private boolean lightOff;
     private TextView status;
     private TextView editButton;
     private TextView stopButton;
@@ -205,6 +206,8 @@ public class MainActivity extends Activity {
         night = NightMode.isNight(settings);
         // Wecker der Nachtschaltung (gehen bei jedem Neustart verloren)
         NightMode.schedule(this);
+        // War das Licht beim letzten Beenden aus, wieder einschalten
+        Backlight.restoreAfterRestart(this);
         // Display bleibt an, solange die App vorne ist; abgedunkelt wird selbst
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         // Die Lautstaerketasten am Echo regeln die Musik
@@ -258,6 +261,11 @@ public class MainActivity extends Activity {
         ticker.removeCallbacks(tick);
         ticker.removeCallbacks(dimNow);
         unregisterReceiver(stateReceiver);
+        // Eine andere App ist vorne: die braucht Licht
+        if (lightOff) {
+            lightOff = false;
+            Backlight.on(this);
+        }
         // Eine andere App ist vorne: spaeter zurueckholen, falls eingestellt
         ReturnTimer.schedule(this, settings.returnMinutes);
         super.onStop();
@@ -324,21 +332,37 @@ public class MainActivity extends Activity {
             scheduleDim(dimDelaySeconds() * 1000L);
             return;
         }
-        if (night && NightMode.turnOff(this)) {
-            // Display ist aus; beim Einschalten geht es mit onStart weiter
-            return;
-        }
         if (!dimmed && dimDelaySeconds() > 0) {
             dimmed = true;
             applyBrightness();
         }
     }
 
+    /** Beleuchtung ganz aus: nachts, oder abgedunkelt mit 0 % und ohne Uhr. */
+    private boolean wantsLightOff() {
+        return dimmed && (night || (settings.dimLevel == 0 && !settings.showClock));
+    }
+
     private void applyBrightness() {
+        if (wantsLightOff()) {
+            applyWindow(true);
+            if (!lightOff) {
+                lightOff = true;
+                Backlight.off(this);
+            }
+        } else if (lightOff) {
+            lightOff = false;
+            // Erst das Licht wieder an, dann Android die Helligkeit zurueckgeben.
+            // Andersherum ueberschreibt der alte (gedimmte) Wert die normale Helligkeit.
+            Backlight.on(this, () -> runOnUiThread(() -> applyWindow(false)));
+        } else {
+            applyWindow(false);
+        }
+    }
+
+    private void applyWindow(boolean blackout) {
         WindowManager.LayoutParams lp = getWindow().getAttributes();
         float overlay;
-        // Nachts ohne Berechtigung zum Ausschalten: so dunkel wie moeglich, ohne Uhr
-        boolean blackout = dimmed && night;
         boolean clock = dimmed && settings.showClock && !blackout;
         if (dimmed) {
             int level = blackout ? 0 : settings.dimLevel;
@@ -578,6 +602,16 @@ public class MainActivity extends Activity {
         if (pageIndicator != null) {
             pageIndicator.setTextColor(darkBg ? 0xFFE0E0E0 : 0xFF9E9E9E);
         }
+    }
+
+    private static String backlightHint() {
+        String base = "Nachts und bei 0 % ohne Uhr geht die Beleuchtung ganz aus. Antippen weckt das Display, "
+                + "Radio und Sprachsteuerung laufen weiter.";
+        if (Backlight.works) {
+            return base;
+        }
+        return base + "\nBeim ersten Mal fragt der Echo „USB-Debugging zulassen?“: „Immer zulassen“ anhaken. "
+                + "Dafür muss „ADB über Netzwerk“ in den Entwickleroptionen an sein. Zustand: " + Backlight.state;
     }
 
     private void showBackgroundSettings() {
@@ -1575,24 +1609,16 @@ public class MainActivity extends Activity {
         TextView nightHint = new TextView(this);
         nightHint.setTextColor(0xFF6B7785);
         nightHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        TextView grantButton = pillButton("Berechtigung erteilen", 0xFF757575);
+        // Probelauf: Licht 3 Sekunden aus. Beim ersten Mal fragt Android "USB-Debugging zulassen?"
+        TextView grantButton = pillButton("Beleuchtung testen", 0xFF757575);
         grantButton.setOnClickListener(x -> {
-            try {
-                startActivity(new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
-                        .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, NightMode.admin(this))
-                        .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                                "Echo Radio schaltet damit nachts das Display aus. Sonst nichts."));
-            } catch (RuntimeException e) {
-                Toast.makeText(this, "Nicht möglich – per adb erteilen (siehe Anleitung)", Toast.LENGTH_LONG).show();
-            }
+            Toast.makeText(this, "Licht geht für 3 Sekunden aus – falls gefragt: „USB-Debugging zulassen“, "
+                    + "„Immer zulassen“ anhaken", Toast.LENGTH_LONG).show();
+            Backlight.off(this);
+            ticker.postDelayed(() -> Backlight.on(this, () -> runOnUiThread(() -> nightHint.setText(backlightHint()))),
+                    3000);
         });
-        boolean canOff = NightMode.canTurnOff(this);
-        nightHint.setText(canOff
-                ? "Radio und Sprachsteuerung laufen nachts weiter. Einschalten mit der Taste oben; "
-                + "nach kurzer Zeit geht das Display wieder aus."
-                : "Zum Ausschalten braucht die App die Berechtigung „Bildschirm sperren“. "
-                + "Ohne sie wird das Display nachts nur schwarz.");
-        grantButton.setVisibility(canOff ? View.GONE : View.VISIBLE);
+        nightHint.setText(backlightHint());
 
         TextView returnLabel = new TextView(this);
         SeekBar returnBar = new SeekBar(this);
@@ -1602,7 +1628,7 @@ public class MainActivity extends Activity {
         Runnable labels = () -> {
             dimLabel.setText("Abdunkeln nach: " + dimName(DIM_CHOICES[dimBar.getProgress()]));
             levelLabel.setText("Helligkeit abgedunkelt: "
-                    + (levelBar.getProgress() == 0 ? (clockBox.isChecked() ? "minimal" : "schwarz")
+                    + (levelBar.getProgress() == 0 ? (clockBox.isChecked() ? "minimal" : "Beleuchtung aus")
                     : levelBar.getProgress() + " %"));
             returnLabel.setText("Aus anderen Apps zurück nach: " + returnName(RETURN_CHOICES[returnBar.getProgress()]));
         };
