@@ -61,7 +61,15 @@ final class MusicPopup extends Dialog {
 
     private final Activity activity;
     private final Runnable onInteraction;
+    /** Laden von Listen und Suche. */
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    /** Befehle (Play, Pause …) eigener Faden, damit sie nicht hinter Abfragen warten. */
+    private final ExecutorService commands = Executors.newSingleThreadExecutor();
+    /** Zustandsabfrage im Sekundentakt. */
+    private final ExecutorService poller = Executors.newSingleThreadExecutor();
+    /** Sofortige Anzeige nach einem Tipp, bis MA den neuen Zustand meldet. */
+    private boolean optimisticPlaying;
+    private long optimisticUntil;
     private final Handler main = new Handler(Looper.getMainLooper());
     /** Einheit aus dem Entwurf (Karte 1120 px breit) auf das echte Display. */
     private float scale = 1f;
@@ -177,6 +185,8 @@ final class MusicPopup extends Dialog {
         alive = false;
         main.removeCallbacksAndMessages(null);
         worker.shutdownNow();
+        commands.shutdownNow();
+        poller.shutdownNow();
         super.dismiss();
     }
 
@@ -789,7 +799,17 @@ final class MusicPopup extends Dialog {
             return;
         }
         String q = MaClient.playerId(activity);
-        worker.execute(() -> {
+        // Knopf sofort umschalten, nicht erst nach der Antwort von MA
+        boolean currentlyPlaying = isPlaying();
+        if ("player_queues/play_pause".equals(command)) {
+            optimistic(!currentlyPlaying);
+        } else if ("player_queues/play_media".equals(command) || "player_queues/next".equals(command)
+                || "player_queues/previous".equals(command)) {
+            optimistic(true);
+        } else if ("player_queues/pause".equals(command) || "player_queues/stop".equals(command)) {
+            optimistic(false);
+        }
+        commands.execute(() -> {
             try {
                 JSONObject args = extra == null ? new JSONObject() : extra;
                 args.put("queue_id", q);
@@ -805,12 +825,29 @@ final class MusicPopup extends Dialog {
         });
     }
 
+    private void optimistic(boolean playing) {
+        optimisticPlaying = playing;
+        optimisticUntil = SystemClock.elapsedRealtime() + 4000;
+        render();
+    }
+
+    private boolean isPlaying() {
+        boolean reported = queue != null && "playing".equals(queue.optString("state"));
+        if (SystemClock.elapsedRealtime() < optimisticUntil) {
+            if (reported == optimisticPlaying) {
+                optimisticUntil = 0; // MA hat aufgeholt
+            }
+            return optimisticPlaying;
+        }
+        return reported;
+    }
+
     private void setVolume(int level) {
         String p = MaClient.playerId(activity);
         if (p.isEmpty()) {
             return;
         }
-        worker.execute(() -> {
+        commands.execute(() -> {
             try {
                 MaClient.call(activity, "players/cmd/volume_set",
                         new JSONObject().put("player_id", p).put("volume_level", level));
@@ -915,7 +952,7 @@ final class MusicPopup extends Dialog {
             render();
             return;
         }
-        worker.execute(() -> {
+        poller.execute(() -> {
             JSONObject qs = null;
             int volume = -1;
             try {
@@ -950,7 +987,7 @@ final class MusicPopup extends Dialog {
     private void render() {
         JSONObject item = queue == null ? null : queue.optJSONObject("current_item");
         JSONObject media = item == null ? null : item.optJSONObject("media_item");
-        boolean playing = queue != null && "playing".equals(queue.optString("state"));
+        boolean playing = isPlaying();
         String title = item == null ? (MaClient.playerId(activity).isEmpty() ? "Lautsprecher wählen" : "Nichts in der Warteschlange")
                 : (media != null ? media.optString("name", item.optString("name")) : item.optString("name"));
         String artist = MaClient.artists(media);
@@ -961,7 +998,7 @@ final class MusicPopup extends Dialog {
 
         int duration = item == null ? 0 : Math.max(0, item.optInt("duration", media == null ? 0 : media.optInt("duration")));
         double elapsed = queue == null ? 0 : queue.optDouble("elapsed_time", 0);
-        if (playing) {
+        if (playing && "playing".equals(queue.optString("state"))) {
             elapsed += (SystemClock.elapsedRealtime() - queueFetchedAt) / 1000.0;
         }
         int pos = (int) Math.min(elapsed, duration > 0 ? duration : elapsed);

@@ -282,6 +282,7 @@ final class WebServer implements Runnable {
             case "/api/stop":
                 if ("POST".equals(m)) {
                     PlayerService.stop(context);
+                    MaClient.pauseAsync(context);
                     return json(200, new JSONObject().put("ok", true));
                 }
                 break;

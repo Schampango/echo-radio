@@ -1123,6 +1123,7 @@ public class MainActivity extends Activity {
 
     private void stopPlayback() {
         PlayerService.stop(this);
+        MaClient.pauseAsync(this);
     }
 
     /** Startet die erste vorhandene App bzw. Webseite aus der |-getrennten Liste. */
