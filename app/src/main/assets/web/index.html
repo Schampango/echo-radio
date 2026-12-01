@@ -221,12 +221,9 @@
       <select id="dimSeconds"></select></div>
     <div class="field" id="dimLevelField"><label for="dimLevel">Helligkeit dabei: <b id="dimLevelText"></b></label>
       <input type="range" id="dimLevel" min="0" max="30" step="1"></div>
-    <div class="field"><label><input type="checkbox" id="nightOn"> Display nachts ganz ausschalten</label>
-      <div class="eq-row" style="margin-top:6px">von <input type="time" id="nightStart" class="input" style="width:auto">
-        bis <input type="time" id="nightEnd" class="input" style="width:auto"></div></div>
     <div class="eq-row" style="width:100%">
       <button class="btn small" id="blTest">Beleuchtung testen (3 s aus)</button>
-      <span class="note" style="margin:0">Nachts, bei „Beleuchtung ganz aus“ und bei „automatisch“ ohne Wiedergabe geht das Licht ganz aus; Antippen weckt das Display.</span>
+      <span class="note" style="margin:0">Bei „Beleuchtung ganz aus“ und bei „automatisch“ ohne Wiedergabe geht das Licht ganz aus; Antippen weckt das Display.</span>
     </div>
     <p class="note warn hidden" id="nightHint" style="width:100%;margin:0">Beim ersten Ausschalten fragt der Echo
       „USB-Debugging zulassen?“ – „Immer zulassen“ anhaken und OK. „ADB über Netzwerk“ muss in den Entwickleroptionen an sein.
@@ -932,9 +929,6 @@ async function loadSettings() {
     fillSelect($("returnMinutes"), RETURN_CHOICES, returnName, s.returnMinutes);
     $("idleMode").value = s.idleMode || (s.showClock === false ? (+s.dimLevel === 0 ? "off" : "dim") : "clock");
     renderBackground(s);
-    $("nightOn").checked = !!s.nightEnabled;
-    $("nightStart").value = s.nightStart || "02:00";
-    $("nightEnd").value = s.nightEnd || "08:00";
     showBacklight(s);
     $("dimLevel").value = s.dimLevel;
     showIdle();
@@ -955,9 +949,6 @@ async function saveSettings() {
       returnMinutes: +$("returnMinutes").value,
       idleMode: $("idleMode").value,
       clockSeconds: +$("clockSeconds").value,
-      nightEnabled: $("nightOn").checked,
-      nightStart: $("nightStart").value,
-      nightEnd: $("nightEnd").value,
     });
     showBacklight(await api("GET", "/api/settings"));
     st.textContent = "✓ Gespeichert";
@@ -981,7 +972,7 @@ $("dimLevel").addEventListener("change", saveSettings);
 // ------------------------------------------------------------ Beleuchtung
 
 function showBacklight(s) {
-  const needed = s.nightEnabled || s.idleMode === "off" || s.idleMode === "auto";
+  const needed = s.idleMode === "off" || s.idleMode === "auto";
   $("nightHint").classList.toggle("hidden", !needed || s.backlightWorks !== false);
   $("blState").textContent = s.backlightState || "";
 }
@@ -1096,9 +1087,6 @@ $("bgRemove").addEventListener("click", async () => {
   }
 });
 
-$("nightOn").addEventListener("change", saveSettings);
-$("nightStart").addEventListener("change", saveSettings);
-$("nightEnd").addEventListener("change", saveSettings);
 $("idleMode").addEventListener("change", () => {
   showIdle();
   saveSettings();

@@ -125,9 +125,6 @@ für die App vollständig geschlossen.
   - Läuft nichts, geht die Beleuchtung nach dieser Zeit ohne Berührung aus.
   - Startet die Wiedergabe bei ausgeschalteter Beleuchtung (z. B. per Weboberfläche), erscheint die Uhr.
   - Musik über Music Assistant zählt dabei noch nicht als Wiedergabe.
-- **Nachtschaltung** (ab Werk aus): In der eingestellten Zeit, z. B. 02:00 bis 08:00, geht die
-  Beleuchtung immer ganz aus, auch mit Uhr. Radio und Sprachsteuerung laufen weiter. Antippen oder
-  „Alexa“ macht das Display kurz hell; nach der Abdunkel-Zeit (mindestens 1 Minute) geht es wieder aus.
 - Zum Schalten der Beleuchtung verbindet sich die App über „ADB über Netzwerk“ mit dem Echo selbst.
   Beim ersten Mal fragt der Echo **„USB-Debugging zulassen?“**: „Immer zulassen“ anhaken und OK.
   Mit **„Beleuchtung testen“** (Display-Einstellungen) lässt sich das tagsüber erledigen.
@@ -146,7 +143,6 @@ des Hintergrunds automatisch hell oder dunkel.
 | Helligkeit dabei | 0–30 % (bei Uhr, Abdunkeln und „automatisch“) |
 | Aus anderen Apps zurück nach | nie, 1 … 60 min |
 | Hintergrund | Farbe und eigenes Bild (Foto) für den Startbildschirm; Bild abdunkeln 0–80 % für bessere Lesbarkeit |
-| Display nachts ganz ausschalten | an/aus, mit Uhrzeit von … bis … (auch über Mitternacht, z. B. 23:00–06:00) |
 
 ---
 

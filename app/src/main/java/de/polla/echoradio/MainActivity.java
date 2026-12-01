@@ -2,7 +2,6 @@ package de.polla.echoradio;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.TimePickerDialog;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -141,10 +140,6 @@ public class MainActivity extends Activity {
     /** Zuletzt gesehener Wiedergabe-Zustand (fuer Uhr nach Stopp). */
     private boolean lastPlaying;
     private final Runnable playbackSettled = this::onPlaybackSettled;
-    /** Nachtschaltung aktiv: statt abzudunkeln wird das Display ausgeschaltet. */
-    private boolean night;
-    /** Nachts so lange an, nachdem jemand das Display eingeschaltet hat (wenn Abdunkeln "nie"). */
-    private static final int NIGHT_ON_SECONDS = 60;
     /** Hintergrundbeleuchtung ist gerade per {@link Backlight} ausgeschaltet. */
     private boolean lightOff;
     private TextView status;
@@ -188,19 +183,11 @@ public class MainActivity extends Activity {
             } else if (ACTION_OPEN_MUSIC.equals(intent.getAction())) {
                 wake();
                 openMusic();
-            } else if (AppSettings.ACTION_CHANGED.equals(intent.getAction())
-                    || NightMode.ACTION_CHANGED.equals(intent.getAction())) {
+            } else if (AppSettings.ACTION_CHANGED.equals(intent.getAction())) {
                 settings = AppSettings.load(MainActivity.this);
                 applyBackground();
                 MaWebPlayer.update(MainActivity.this);
-                boolean wasNight = night;
-                night = NightMode.isNight(settings);
-                if (night && !wasNight) {
-                    // Nacht beginnt, waehrend die App vorne ist
-                    dim();
-                } else {
-                    wake();
-                }
+                wake();
             } else if (TileStore.ACTION_TILES_CHANGED.equals(intent.getAction())) {
                 // In der Weboberflaeche geaendert
                 reloadTiles();
@@ -219,10 +206,7 @@ public class MainActivity extends Activity {
         tiles = TileStore.load(this);
         knownRevision = TileStore.revision(this);
         settings = AppSettings.load(this);
-        night = NightMode.isNight(settings);
         lastPlaying = playing();
-        // Wecker der Nachtschaltung (gehen bei jedem Neustart verloren)
-        NightMode.schedule(this);
         // War das Licht beim letzten Beenden aus, wieder einschalten
         Backlight.restoreAfterRestart(this);
         // Display bleibt an, solange die App vorne ist; abgedunkelt wird selbst
@@ -259,7 +243,6 @@ public class MainActivity extends Activity {
         filter.addAction(TileStore.ACTION_TILES_CHANGED);
         filter.addAction(VoiceService.ACTION_LISTENING);
         filter.addAction(AppSettings.ACTION_CHANGED);
-        filter.addAction(NightMode.ACTION_CHANGED);
         filter.addAction(ACTION_OPEN_MUSIC);
         registerReceiver(stateReceiver, filter);
         // Waehrend die App im Hintergrund war, kann im Browser etwas geaendert worden sein
@@ -270,7 +253,6 @@ public class MainActivity extends Activity {
         ticker.post(tick);
         ReturnTimer.cancel();
         settings = AppSettings.load(this);
-        night = NightMode.isNight(settings);
         wake();
     }
 
@@ -347,7 +329,7 @@ public class MainActivity extends Activity {
         }
         lastPlaying = now;
         boolean popup = musicPopup != null && musicPopup.isShowing();
-        if (!settings.auto() || night || editMode || popup) {
+        if (!settings.auto() || editMode || popup) {
             if (!dimmed) {
                 scheduleDim(dimDelaySeconds() * 1000L);
             }
@@ -368,12 +350,8 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Nachts wird auch bei "Abdunkeln: nie" wieder ausgeschaltet. */
     private int dimDelaySeconds() {
-        if (night && settings.dimSeconds == 0) {
-            return NIGHT_ON_SECONDS;
-        }
-        if (settings.auto() && !night && !dimmed && playing()) {
+        if (settings.auto() && !dimmed && playing()) {
             // Waehrend der Wiedergabe kommt zuerst die Uhr
             return settings.clockSeconds;
         }
@@ -412,9 +390,9 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Beleuchtung ganz aus: nachts, oder abgedunkelt mit 0 % und ohne Uhr. */
+    /** Beleuchtung ganz aus: Modus "aus" oder "automatisch" ohne Wiedergabe. */
     private boolean wantsLightOff() {
-        return dimmed && (night || settings.lightOffWhenIdle() || (settings.auto() && idleOff));
+        return dimmed && (settings.lightOffWhenIdle() || (settings.auto() && idleOff));
     }
 
     private void applyBrightness() {
@@ -681,7 +659,8 @@ public class MainActivity extends Activity {
     }
 
     private static String backlightHint() {
-        String base = "Nachts und bei „Beleuchtung ganz aus“ geht das Licht ganz aus. Antippen weckt das Display, "
+        String base = "Bei „Beleuchtung ganz aus“ und bei „automatisch“ ohne Wiedergabe geht das Licht ganz aus. "
+                + "Antippen weckt das Display, "
                 + "Radio und Sprachsteuerung laufen weiter.";
         if (Backlight.works) {
             return base;
@@ -1694,46 +1673,19 @@ public class MainActivity extends Activity {
                 rb.setChecked(true);
             }
         }
-        // Nachtschaltung
-        CheckBox nightBox = new CheckBox(this);
-        nightBox.setText("Display nachts ganz ausschalten");
-        nightBox.setChecked(settings.nightEnabled);
-        int[] nightTimes = {settings.nightStart, settings.nightEnd};
-        LinearLayout nightRow = new LinearLayout(this);
-        nightRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView nightFrom = pillButton(AppSettings.formatTime(nightTimes[0]), 0xFF5E35B1);
-        TextView nightTo = pillButton(AppSettings.formatTime(nightTimes[1]), 0xFF5E35B1);
-        TextView fromLabel = new TextView(this);
-        fromLabel.setText("von ");
-        fromLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        TextView toLabel = new TextView(this);
-        toLabel.setText("  bis ");
-        toLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        nightRow.addView(fromLabel);
-        nightRow.addView(nightFrom, new LinearLayout.LayoutParams(dp(130), dp(48)));
-        nightRow.addView(toLabel);
-        nightRow.addView(nightTo, new LinearLayout.LayoutParams(dp(130), dp(48)));
-        for (int i = 0; i < 2; i++) {
-            final int which = i;
-            TextView btn = i == 0 ? nightFrom : nightTo;
-            btn.setOnClickListener(x -> new TimePickerDialog(this, (tp, h, m) -> {
-                nightTimes[which] = h * 60 + m;
-                btn.setText(AppSettings.formatTime(nightTimes[which]));
-            }, nightTimes[which] / 60, nightTimes[which] % 60, true).show());
-        }
-        TextView nightHint = new TextView(this);
-        nightHint.setTextColor(0xFF6B7785);
-        nightHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        TextView blHint = new TextView(this);
+        blHint.setTextColor(0xFF6B7785);
+        blHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         // Probelauf: Licht 3 Sekunden aus. Beim ersten Mal fragt Android "USB-Debugging zulassen?"
         TextView grantButton = pillButton("Beleuchtung testen", 0xFF757575);
         grantButton.setOnClickListener(x -> {
             Toast.makeText(this, "Licht geht für 3 Sekunden aus – falls gefragt: „USB-Debugging zulassen“, "
                     + "„Immer zulassen“ anhaken", Toast.LENGTH_LONG).show();
             Backlight.off(this);
-            ticker.postDelayed(() -> Backlight.on(this, () -> runOnUiThread(() -> nightHint.setText(backlightHint()))),
+            ticker.postDelayed(() -> Backlight.on(this, () -> runOnUiThread(() -> blHint.setText(backlightHint()))),
                     3000);
         });
-        nightHint.setText(backlightHint());
+        blHint.setText(backlightHint());
 
         // Nur bei "Automatisch": Uhr waehrend der Wiedergabe
         TextView clockLabel = new TextView(this);
@@ -1792,12 +1744,12 @@ public class MainActivity extends Activity {
 
         for (View v : new View[]{idleLabel, idleGroup, clockLabel, clockBar, dimLabel, dimBar, levelLabel, levelBar,
                 returnLabel, returnBar,
-                nightBox, nightRow, nightHint, grantButton}) {
+                blHint, grantButton}) {
             if (v instanceof TextView && v != grantButton) {
-                ((TextView) v).setTextSize(TypedValue.COMPLEX_UNIT_SP, v == nightHint ? 15 : 18);
+                ((TextView) v).setTextSize(TypedValue.COMPLEX_UNIT_SP, v == blHint ? 15 : 18);
                 ((TextView) v).setPadding(0, dp(12), 0, dp(4));
             }
-            if (v == nightRow || v == grantButton) {
+            if (v == grantButton) {
                 // Knoepfe nicht ueber die ganze Breite ziehen
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, v == grantButton ? dp(48) : ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1819,10 +1771,7 @@ public class MainActivity extends Activity {
                                 .put("dimLevel", levelBar.getProgress())
                                 .put("returnMinutes", RETURN_CHOICES[returnBar.getProgress()])
                                 .put("idleMode", idleSel[0])
-                                .put("clockSeconds", DIM_CHOICES[clockBar.getProgress()])
-                                .put("nightEnabled", nightBox.isChecked())
-                                .put("nightStart", nightTimes[0])
-                                .put("nightEnd", nightTimes[1]));
+                                .put("clockSeconds", DIM_CHOICES[clockBar.getProgress()]));
                     } catch (JSONException e) {
                         Toast.makeText(this, "Nicht gespeichert: " + e.getMessage(), Toast.LENGTH_LONG).show();
                     }

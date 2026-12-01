@@ -130,8 +130,8 @@ adb shell appops set de.polla.echoradio SYSTEM_ALERT_WINDOW allow
 Beides geht auch ohne Computer: Beim ersten Start fragt die App nach dem Mikrofon (*Zulassen*),
 „Über anderen Apps einblenden“ findest du unter *Einstellungen → Apps → Echo Radio*.
 
-Optional, damit die App die **Hintergrundbeleuchtung ganz abschalten** kann (Nachtschaltung,
-Helligkeit 0 %): Sie verbindet sich dafür über „ADB über Netzwerk“ mit dem Echo selbst.
+Optional, damit die App die **Hintergrundbeleuchtung ganz abschalten** kann („Beleuchtung ganz aus“
+und „automatisch“): Sie verbindet sich dafür über „ADB über Netzwerk“ mit dem Echo selbst.
 - In den Entwickleroptionen **„ADB über Netzwerk“** eingeschaltet lassen.
 - Falls nötig auch **„Gerootetes Debugging“** einschalten (die App versucht dann selbst `adb root`).
 - In der Weboberfläche unter **🖥 Display → „Beleuchtung testen“** tippen und am Echo die Frage

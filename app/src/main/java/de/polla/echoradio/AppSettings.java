@@ -7,7 +7,7 @@ import android.graphics.Color;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Einstellungen fuer Display, Bildschirmschoner und Nachtschaltung (App und Weboberflaeche). */
+/** Einstellungen fuer Display, Bildschirmschoner und Hintergrund (App und Weboberflaeche). */
 final class AppSettings {
 
     static final String ACTION_CHANGED = "de.polla.echoradio.SETTINGS_CHANGED";
@@ -26,9 +26,6 @@ final class AppSettings {
     static final String IDLE_OFF = "off";
     /** Beim Abspielen Uhr, sonst (und nach Stopp) Beleuchtung aus. */
     static final String IDLE_AUTO = "auto";
-    private static final String NIGHT_ENABLED = "night_enabled";
-    private static final String NIGHT_START = "night_start";
-    private static final String NIGHT_END = "night_end";
     private static final String BG_COLOR = "bg_color";
     private static final String BG_DIM = "bg_dim";
 
@@ -44,18 +41,13 @@ final class AppSettings {
     final String idleMode;
     /** Nur bei auto: waehrend der Wiedergabe nach so vielen Sekunden die Uhr zeigen, 0 = nie. */
     final int clockSeconds;
-    /** Display nachts ganz ausschalten. */
-    final boolean nightEnabled;
-    /** Beginn und Ende der Nacht in Minuten nach Mitternacht (z. B. 120 = 02:00). */
-    final int nightStart;
-    final int nightEnd;
     /** Hintergrundfarbe des Startbildschirms. */
     final int bgColor;
     /** Hintergrundbild abdunkeln, 0..80 %. */
     final int bgDim;
 
     private AppSettings(int dimSeconds, int dimLevel, int returnMinutes, String idleMode, int clockSeconds,
-                        boolean nightEnabled, int nightStart, int nightEnd, int bgColor, int bgDim) {
+                        int bgColor, int bgDim) {
         this.bgColor = 0xFF000000 | bgColor;
         this.bgDim = clamp(bgDim, 0, 80);
         this.dimSeconds = clamp(dimSeconds, 0, 3600);
@@ -65,9 +57,6 @@ final class AppSettings {
                 ? idleMode : IDLE_CLOCK;
         this.showClock = IDLE_CLOCK.equals(this.idleMode) || IDLE_AUTO.equals(this.idleMode);
         this.clockSeconds = clamp(clockSeconds, 0, 3600);
-        this.nightEnabled = nightEnabled;
-        this.nightStart = clamp(nightStart, 0, 1439);
-        this.nightEnd = clamp(nightEnd, 0, 1439);
     }
 
     static AppSettings load(Context c) {
@@ -77,7 +66,6 @@ final class AppSettings {
                         // Aeltere Einstellungen: Uhr-Schalter und 0 % ergaben die Wahl
                         : legacyIdle(p.getBoolean(SHOW_CLOCK, true), p.getInt(DIM_LEVEL, 5)),
                 p.getInt(CLOCK_SECONDS, 30),
-                p.getBoolean(NIGHT_ENABLED, false), p.getInt(NIGHT_START, 120), p.getInt(NIGHT_END, 480),
                 p.getInt(BG_COLOR, Color.WHITE), p.getInt(BG_DIM, 20));
     }
 
@@ -92,9 +80,6 @@ final class AppSettings {
                         : o.has("showClock") ? legacyIdle(o.optBoolean("showClock"), o.optInt("dimLevel", old.dimLevel))
                         : old.idleMode,
                 o.optInt("clockSeconds", old.clockSeconds),
-                o.optBoolean("nightEnabled", old.nightEnabled),
-                parseTime(o.opt("nightStart"), old.nightStart),
-                parseTime(o.opt("nightEnd"), old.nightEnd),
                 parseColor(o.optString("bgColor", ""), old.bgColor),
                 o.optInt("bgDim", old.bgDim));
         prefs(c).edit()
@@ -103,13 +88,9 @@ final class AppSettings {
                 .putInt(RETURN_MINUTES, s.returnMinutes)
                 .putString(IDLE_MODE, s.idleMode)
                 .putInt(CLOCK_SECONDS, s.clockSeconds)
-                .putBoolean(NIGHT_ENABLED, s.nightEnabled)
-                .putInt(NIGHT_START, s.nightStart)
-                .putInt(NIGHT_END, s.nightEnd)
                 .putInt(BG_COLOR, s.bgColor)
                 .putInt(BG_DIM, s.bgDim)
                 .commit();
-        NightMode.schedule(c);
         c.sendBroadcast(new Intent(ACTION_CHANGED).setPackage(c.getPackageName()));
         return s;
     }
@@ -122,12 +103,8 @@ final class AppSettings {
                 .put("showClock", showClock)
                 .put("idleMode", idleMode)
                 .put("clockSeconds", clockSeconds)
-                .put("nightEnabled", nightEnabled)
-                .put("nightStart", formatTime(nightStart))
-                .put("nightEnd", formatTime(nightEnd))
                 .put("backlightWorks", Backlight.works)
                 .put("backlightState", Backlight.state)
-                .put("nightNow", NightMode.isNight(this))
                 .put("bgColor", Tile.toHex(bgColor))
                 .put("bgDim", bgDim)
                 .put("bgImage", Background.has(c))

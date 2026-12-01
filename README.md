@@ -38,7 +38,7 @@ Ohne Amazon-Konto, ohne Cloud. Die Spracherkennung läuft vollständig auf dem G
 
 **Display**
 - Bleibt an, dunkelt nach einstellbarer Zeit ab und zeigt dann eine Uhr mit Sender, Interpret und Titel
-- Beleuchtung ganz aus (nach Zeit oder nachts zu festen Zeiten), Antippen weckt das Display
+- Beleuchtung ganz aus nach einstellbarer Zeit, Antippen weckt das Display
 - Automatisch: beim Abspielen die Uhr, nach Stopp erst die Uhr und dann Beleuchtung aus
 - Eigene Hintergrundfarbe oder eigenes Hintergrundbild
 - Aufwecken per Berührung oder Sprache
