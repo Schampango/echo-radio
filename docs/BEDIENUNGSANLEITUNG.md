@@ -114,9 +114,9 @@ für die App vollständig geschlossen.
 - **Zurück zur Radio-App** (ab Werk aus): Hast du eine andere App geöffnet, holt sich Echo Radio
   nach der eingestellten Zeit wieder nach vorne. Die Zeit zählt ab dem Wechsel in die andere App.
 
-- **Beleuchtung ganz aus:** Steht „Helligkeit abgedunkelt“ auf 0 % und ist die Uhr aus, schaltet die
-  App beim Abdunkeln die Hintergrundbeleuchtung **ganz ab**. Das Display ist dann wirklich schwarz,
-  reagiert aber weiter auf Berührung: Antippen macht es wieder hell.
+- **Was nach Ablauf der Zeit passiert**, wählst du selbst: **Uhr und laufenden Titel zeigen**,
+  **nur abdunkeln** oder **Beleuchtung ganz aus**. Bei „Beleuchtung ganz aus“ ist das Display wirklich
+  schwarz, reagiert aber weiter auf Berührung: Antippen macht es wieder hell.
 - **Nachtschaltung** (ab Werk aus): In der eingestellten Zeit, z. B. 02:00 bis 08:00, geht die
   Beleuchtung immer ganz aus, auch mit Uhr. Radio und Sprachsteuerung laufen weiter. Antippen oder
   „Alexa“ macht das Display kurz hell; nach der Abdunkel-Zeit (mindestens 1 Minute) geht es wieder aus.
@@ -132,9 +132,9 @@ des Hintergrunds automatisch hell oder dunkel.
 
 | Einstellung | Bedeutung |
 |---|---|
-| Abdunkeln nach | nie, 15 s … 30 min |
-| Helligkeit abgedunkelt | 0–30 %; ohne Uhr bedeutet 0 % ganz schwarz |
-| Uhr und laufenden Titel zeigen | an/aus |
+| Ohne Berührung nach | nie, 15 s … 30 min |
+| … soll das Display | Uhr und laufenden Titel zeigen · nur abdunkeln · Beleuchtung ganz aus |
+| Helligkeit dabei | 0–30 % (nur bei Uhr oder Abdunkeln) |
 | Aus anderen Apps zurück nach | nie, 1 … 60 min |
 | Hintergrund | Farbe und eigenes Bild (Foto) für den Startbildschirm; Bild abdunkeln 0–80 % für bessere Lesbarkeit |
 | Display nachts ganz ausschalten | an/aus, mit Uhrzeit von … bis … (auch über Mitternacht, z. B. 23:00–06:00) |

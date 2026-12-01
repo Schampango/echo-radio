@@ -340,7 +340,7 @@ public class MainActivity extends Activity {
 
     /** Beleuchtung ganz aus: nachts, oder abgedunkelt mit 0 % und ohne Uhr. */
     private boolean wantsLightOff() {
-        return dimmed && (night || (settings.dimLevel == 0 && !settings.showClock));
+        return dimmed && (night || settings.lightOffWhenIdle());
     }
 
     private void applyBrightness() {
@@ -605,7 +605,7 @@ public class MainActivity extends Activity {
     }
 
     private static String backlightHint() {
-        String base = "Nachts und bei 0 % ohne Uhr geht die Beleuchtung ganz aus. Antippen weckt das Display, "
+        String base = "Nachts und bei „Beleuchtung ganz aus“ geht das Licht ganz aus. Antippen weckt das Display, "
                 + "Radio und Sprachsteuerung laufen weiter.";
         if (Backlight.works) {
             return base;
@@ -1575,10 +1575,27 @@ public class MainActivity extends Activity {
         SeekBar levelBar = new SeekBar(this);
         levelBar.setMax(30);
         levelBar.setProgress(Math.min(30, sel[1]));
-        CheckBox clockBox = new CheckBox(this);
-        clockBox.setText("Beim Abdunkeln Uhr und laufenden Titel zeigen");
-        clockBox.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        clockBox.setChecked(settings.showClock);
+        // Was nach Ablauf der Zeit passiert
+        TextView idleLabel = new TextView(this);
+        idleLabel.setText("Nach Ablauf der Zeit:");
+        RadioGroup idleGroup = new RadioGroup(this);
+        String[][] idleChoices = {
+                {AppSettings.IDLE_CLOCK, "Uhr und laufenden Titel zeigen"},
+                {AppSettings.IDLE_DIM, "Nur abdunkeln"},
+                {AppSettings.IDLE_OFF, "Beleuchtung ganz aus (Antippen weckt)"}};
+        String[] idleSel = {settings.idleMode};
+        for (String[] choice : idleChoices) {
+            RadioButton rb = new RadioButton(this);
+            rb.setText(choice[1]);
+            rb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+            rb.setMinHeight(dp(48));
+            rb.setTag(choice[0]);
+            rb.setId(View.generateViewId());
+            idleGroup.addView(rb);
+            if (choice[0].equals(idleSel[0])) {
+                rb.setChecked(true);
+            }
+        }
         // Nachtschaltung
         CheckBox nightBox = new CheckBox(this);
         nightBox.setText("Display nachts ganz ausschalten");
@@ -1627,9 +1644,14 @@ public class MainActivity extends Activity {
 
         Runnable labels = () -> {
             dimLabel.setText("Abdunkeln nach: " + dimName(DIM_CHOICES[dimBar.getProgress()]));
-            levelLabel.setText("Helligkeit abgedunkelt: "
-                    + (levelBar.getProgress() == 0 ? (clockBox.isChecked() ? "minimal" : "Beleuchtung aus")
+            boolean off = AppSettings.IDLE_OFF.equals(idleSel[0]);
+            levelLabel.setText("Helligkeit dabei: "
+                    + (levelBar.getProgress() == 0
+                    ? (AppSettings.IDLE_CLOCK.equals(idleSel[0]) ? "minimal" : "schwarz")
                     : levelBar.getProgress() + " %"));
+            // Bei "Beleuchtung aus" gibt es keine Helligkeit einzustellen
+            levelLabel.setVisibility(off ? View.GONE : View.VISIBLE);
+            levelBar.setVisibility(off ? View.GONE : View.VISIBLE);
             returnLabel.setText("Aus anderen Apps zurück nach: " + returnName(RETURN_CHOICES[returnBar.getProgress()]));
         };
         labels.run();
@@ -1650,9 +1672,15 @@ public class MainActivity extends Activity {
         dimBar.setOnSeekBarChangeListener(l);
         levelBar.setOnSeekBarChangeListener(l);
         returnBar.setOnSeekBarChangeListener(l);
-        clockBox.setOnCheckedChangeListener((v, on) -> labels.run());
+        idleGroup.setOnCheckedChangeListener((g, id) -> {
+            View rb = g.findViewById(id);
+            if (rb != null) {
+                idleSel[0] = (String) rb.getTag();
+            }
+            labels.run();
+        });
 
-        for (View v : new View[]{dimLabel, dimBar, levelLabel, levelBar, clockBox, returnLabel, returnBar,
+        for (View v : new View[]{dimLabel, dimBar, idleLabel, idleGroup, levelLabel, levelBar, returnLabel, returnBar,
                 nightBox, nightRow, nightHint, grantButton}) {
             if (v instanceof TextView && v != grantButton) {
                 ((TextView) v).setTextSize(TypedValue.COMPLEX_UNIT_SP, v == nightHint ? 15 : 18);
@@ -1679,7 +1707,7 @@ public class MainActivity extends Activity {
                                 .put("dimSeconds", DIM_CHOICES[dimBar.getProgress()])
                                 .put("dimLevel", levelBar.getProgress())
                                 .put("returnMinutes", RETURN_CHOICES[returnBar.getProgress()])
-                                .put("showClock", clockBox.isChecked())
+                                .put("idleMode", idleSel[0])
                                 .put("nightEnabled", nightBox.isChecked())
                                 .put("nightStart", nightTimes[0])
                                 .put("nightEnd", nightTimes[1]));
