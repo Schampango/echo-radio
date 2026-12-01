@@ -772,6 +772,8 @@ final class MusicPopup extends Dialog {
         }
         // Eigenes Radio anhalten, sonst laufen beide
         PlayerService.stop(activity);
+        android.util.Log.i("EchoRadio", "MA abspielen " + uri + " (" + option + ") auf "
+                + MaClient.playerName(activity) + " [" + MaClient.playerId(activity) + "]");
         try {
             queueCmd("player_queues/play_media", new JSONObject()
                     .put("media", new JSONArray().put(uri))

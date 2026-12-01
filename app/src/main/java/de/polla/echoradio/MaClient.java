@@ -173,14 +173,23 @@ final class MaClient {
             }
             serverChecked = true;
         }
+        // Abfragen im Sekundentakt nicht protokollieren, alles andere schon
+        boolean quiet = command.endsWith("/get") || command.endsWith("library_items")
+                || command.equals("music/recently_played_items");
         try {
             Object r = command(base, prefs(c).getString("token", ""), command, args);
             state = "verbunden";
+            if (!quiet) {
+                String text = String.valueOf(r);
+                Log.i(TAG, "MA " + command + " " + args + " -> "
+                        + (text.length() > 300 ? text.substring(0, 300) + " …" : text));
+            }
             return r;
-        } catch (Http.StatusException e) {
-            if (e.code == 401) {
+        } catch (IOException e) {
+            if (e instanceof Http.StatusException && ((Http.StatusException) e).code == 401) {
                 state = "Anmeldung abgelaufen – bitte neu anmelden";
             }
+            Log.w(TAG, "MA " + command + " " + args + " FEHLER: " + e.getMessage());
             throw e;
         }
     }

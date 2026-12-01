@@ -40,6 +40,7 @@ final class MaWebPlayer {
     @SuppressLint("SetJavaScriptEnabled")
     static void update(Context c) {
         boolean want = MaClient.webPlayer(c) && !MaClient.url(c).isEmpty();
+        Log.i(TAG, "MA-Webplayer: " + (want ? "an" : "aus") + (home == null ? " (noch keine Ansicht)" : ""));
         if (!want) {
             destroy();
             return;
@@ -57,7 +58,14 @@ final class MaWebPlayer {
             // Ton darf ohne Antippen starten
             s.setMediaPlaybackRequiresUserGesture(false);
             web.setWebViewClient(new WebViewClient());
-            web.setWebChromeClient(new WebChromeClient());
+            web.setWebChromeClient(new WebChromeClient() {
+                @Override
+                public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
+                    // Meldungen der MA-Oberflaeche ins Log, zur Fehlersuche
+                    Log.i(TAG, "MA-Web: " + m.messageLevel() + " " + m.message());
+                    return true;
+                }
+            });
             web.setBackgroundColor(0xFFFFFFFF);
         }
         if (web.getParent() == null) {
