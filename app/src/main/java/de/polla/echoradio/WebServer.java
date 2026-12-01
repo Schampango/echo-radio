@@ -381,13 +381,21 @@ final class WebServer implements Runnable {
                         JSONArray out = new JSONArray();
                         for (int i = 0; i < all.length(); i++) {
                             JSONObject p = all.optJSONObject(i);
-                            if (p == null || p.optBoolean("hide_in_ui")) {
+                            // Auch versteckte zeigen: MA versteckt Webplayer anderer Browser
+                            if (p == null) {
                                 continue;
                             }
+                            android.util.Log.i("EchoRadio", "MA-Player: " + p.optString("name")
+                                    + " [" + p.optString("player_id") + "] provider=" + p.optString("provider")
+                                    + " available=" + p.optBoolean("available", true)
+                                    + " enabled=" + p.optBoolean("enabled", true)
+                                    + " hidden=" + p.optBoolean("hide_in_ui")
+                                    + " state=" + p.optString("playback_state"));
                             out.put(new JSONObject()
                                     .put("id", p.optString("player_id"))
                                     .put("name", p.optString("name"))
                                     .put("available", p.optBoolean("available", true))
+                                    .put("hidden", p.optBoolean("hide_in_ui"))
                                     .put("provider", p.optString("provider"))
                                     .put("state", p.optString("playback_state")));
                         }

@@ -838,8 +838,8 @@ final class MusicPopup extends Dialog {
                 JSONArray all = MaClient.list(MaClient.call(activity, "players/all"));
                 for (int i = 0; i < all.length(); i++) {
                     JSONObject p = all.optJSONObject(i);
-                    if (p == null || !p.optBoolean("available", true) || p.optBoolean("hide_in_ui")
-                            || !p.optBoolean("enabled", true)) {
+                    // Versteckte nicht ausfiltern: MA versteckt Webplayer anderer Browser
+                    if (p == null || !p.optBoolean("available", true) || !p.optBoolean("enabled", true)) {
                         continue;
                     }
                     ids.add(p.optString("player_id"));

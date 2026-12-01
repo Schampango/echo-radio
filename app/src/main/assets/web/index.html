@@ -1123,7 +1123,7 @@ async function loadMaPlayers(s) {
   try {
     const d = await api("GET", "/api/ma/players");
     sel.replaceChildren(el("option", { value: "", text: "— Lautsprecher wählen —" }),
-      ...d.players.map((p) => el("option", { value: p.id, text: p.name + (p.available ? "" : " (nicht verfügbar)") })));
+      ...d.players.map((p) => el("option", { value: p.id, text: p.name + (p.available ? "" : " (nicht verfügbar)") + (p.hidden ? " (versteckt)" : "") })));
     sel.value = s.playerId || "";
   } catch (e) {
     sel.replaceChildren(el("option", { value: "", text: "Fehler: " + e.message }));
@@ -1164,7 +1164,7 @@ $("maLogout").addEventListener("click", async () => {
 $("maReload").addEventListener("click", () => loadMa());
 $("maPlayer").addEventListener("change", async () => {
   const sel = $("maPlayer");
-  const name = sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.replace(" (nicht verfügbar)", "") : "";
+  const name = sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.replace(" (nicht verfügbar)", "").replace(" (versteckt)", "") : "";
   await api("PUT", "/api/ma", { playerId: sel.value, playerName: sel.value ? name : "" });
   maMsg("✓ Gespeichert");
 });
