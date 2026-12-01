@@ -565,8 +565,8 @@ final class WebServer implements Runnable {
                     info = ((JSONArray) res).length() + " Einträge";
                 } else if (res instanceof JSONObject) {
                     JSONObject o = (JSONObject) res;
-                    info = o.has("items") ? o.optJSONArray("items").length() + " Einträge"
-                            : o.has("tracks") ? o.optJSONArray("tracks").length() + " Treffer"
+                    info = o.optJSONArray("items") != null ? o.optJSONArray("items").length() + " Einträge"
+                            : o.optJSONArray("tracks") != null ? o.optJSONArray("tracks").length() + " Treffer"
                             : o.has("state") ? "Zustand: " + o.optString("state")
                             : o.has("playback_state") ? "Zustand: " + o.optString("playback_state")
                             : "ok";
@@ -574,8 +574,8 @@ final class WebServer implements Runnable {
                     info = String.valueOf(res);
                 }
                 results.put(r.put("ok", true).put("info", info));
-            } catch (IOException e) {
-                results.put(r.put("ok", false).put("info", e.getMessage()));
+            } catch (IOException | RuntimeException e) {
+                results.put(r.put("ok", false).put("info", String.valueOf(e.getMessage())));
             }
         }
         return new JSONObject().put("results", results);
