@@ -854,20 +854,11 @@ final class MusicPopup extends Dialog {
                     android.widget.Toast.makeText(activity, "Lautsprecher: " + err, android.widget.Toast.LENGTH_LONG).show();
                     return;
                 }
-                if (ids.isEmpty()) {
-                    new AlertDialog.Builder(activity)
-                            .setTitle("Kein Lautsprecher verfügbar")
-                            .setMessage("Music Assistant meldet keinen verfügbaren Lautsprecher. Damit der Echo Show "
-                                    + "selbst spielt, in der Weboberfläche unter „🎵 Music Assistant“ den Webplayer "
-                                    + "einschalten und am Echo „Webplayer anmelden“ wählen.")
-                            .setPositiveButton("OK", null)
-                            .show();
-                    return;
-                }
                 List<String> labels = new ArrayList<>(names);
                 labels.add("Webplayer anmelden (Echo Show als Lautsprecher) …");
                 new AlertDialog.Builder(activity)
-                        .setTitle("Spielen auf")
+                        .setTitle(ids.isEmpty() ? "Kein Lautsprecher verfügbar – Echo Show als Lautsprecher anmelden?"
+                                : "Spielen auf")
                         .setItems(labels.toArray(new String[0]), (d, which) -> {
                             if (which == ids.size()) {
                                 openWebPlayerLogin();
