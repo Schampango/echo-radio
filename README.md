@@ -47,6 +47,7 @@ Ohne Amazon-Konto, ohne Cloud. Die Spracherkennung läuft vollständig auf dem G
 - Knöpfe anlegen, bearbeiten, per Drag & Drop sortieren, Logos suchen
 - Fernbedienung: abspielen, stoppen, Lautstärke
 - Sprachbefehle, Equalizer und Display einstellen
+- Music Assistant verbinden, Lautsprecher wählen, Verbindung testen
 - Sicherung herunterladen und wiederherstellen
 
 ## Voraussetzungen

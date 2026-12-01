@@ -325,11 +325,28 @@ sie auf einem seiner Lautsprecher ab.
 
 ### Der Echo Show als Lautsprecher
 
-Soll die Musik aus dem Echo Show selbst kommen, den Haken **Webplayer … im Hintergrund laufen lassen**
-setzen. Dann läuft der Webplayer von Music Assistant unsichtbar in Echo Radio. Einmalig am Echo:
-**Musik** → Lautsprecher-Knopf oben → **Webplayer anmelden**, dort bei Music Assistant anmelden und
-**Fertig** tippen. Danach erscheint der Echo in Music Assistant als „Web (Chrome on Android)“ und kann
-unter **Spielen auf** gewählt werden.
+Music Assistant gibt Musik nur an Lautsprecher heraus, die es kennt. Damit die Musik aus dem Echo Show
+selbst kommt, lässt Echo Radio den Webplayer von Music Assistant unsichtbar im Hintergrund laufen –
+genauso, wie sich ein geöffneter Browser-Tab mit Music Assistant als „Web (Firefox …)“ anmeldet.
+
+1. In der Weboberfläche unter **🎵 Music Assistant** den Haken
+   **Webplayer … im Hintergrund laufen lassen** setzen (ist nach dem Verbinden schon gesetzt).
+2. Einmalig am Echo anmelden: **Musik** → Lautsprecher-Knopf oben rechts → **Webplayer anmelden**.
+   Die Oberfläche von Music Assistant erscheint; dort mit Benutzer und Passwort anmelden und
+   **Fertig** tippen. Die Anmeldung bleibt gespeichert.
+3. In der Weboberfläche **Liste aktualisieren** und unter **Spielen auf** den neuen Lautsprecher
+   **„Web (Chrome on Echo Show 8)“** wählen – alternativ am Echo über den Lautsprecher-Knopf.
+
+Hinweise:
+
+- Music Assistant markiert Webplayer anderer Geräte als **versteckt**. In der Weboberfläche steht deshalb
+  „(versteckt)“ hinter dem Namen; das ist normal, Echo Radio zeigt ihn trotzdem an.
+- Der Webplayer erscheint nur, solange Echo Radio läuft. Ist die App beendet, meldet Music Assistant
+  den Lautsprecher als nicht verfügbar.
+- Zwischen Tippen und Ton vergehen etwa 0,4 Sekunden, so viel puffert der Webplayer. Der Knopf im
+  Popup schaltet sofort um.
+- Der Ton des Webplayers läuft an Echo Radio vorbei: Equalizer, Leiserwerden bei „Alexa“ und die
+  Titelanzeige auf der Uhr gelten bisher nur für Radio und Podcasts.
 
 ### Das Musik-Popup
 
@@ -338,7 +355,29 @@ unter **Spielen auf** gewählt werden.
 - **Reiter**: Playlists, Alben, Zuletzt gespielt, Lieblingssongs. Antippen einer Kachel spielt sie ab.
 - **Mini-Player** unten: Zurück, Pause/Weiter, Nächster Titel. Antippen des Titels oder ⌃ öffnet die
   große Ansicht mit Spulen, Zufall, Wiederholen und Lautstärke.
-- **Lautsprecher-Knopf** oben rechts wechselt das Ziel.
-- Startet man einen Radiosender oder sagt „Alexa, Stopp“, hält Echo Radio die Musik in Music
-  Assistant an. Umgekehrt stoppt das Radio, sobald im Popup etwas gespielt wird.
+- **Lautsprecher-Knopf** oben rechts wechselt das Ziel. Ist noch keiner gewählt, fragt das Popup beim
+  ersten Abspielen danach; ist keiner verfügbar, bietet es gleich **Webplayer anmelden** an.
+- Tippen außerhalb der Karte oder ✕ schließt das Popup; die Musik läuft weiter. Beim Abdunkeln des
+  Displays schließt es sich von selbst.
 - Per Sprache öffnet „Alexa, spiel Musik“ das Popup (wenn der Knopf „Musik“ heißt).
+
+### Radio und Musik zusammen
+
+Es spielt immer nur eines:
+
+- Wird im Popup etwas abgespielt, stoppt das Radio.
+- Startet ein Radiosender, pausiert Music Assistant.
+- Der rote **Stopp**-Knopf, „Stopp“ in der Weboberfläche und „Alexa, Stopp“ halten beides an.
+
+### Wenn etwas nicht klappt
+
+| Problem | Lösung |
+|---|---|
+| Popup sagt „nicht verbunden“ | In der Weboberfläche unter 🎵 Music Assistant verbinden |
+| „Anmeldung abgelaufen“ | Abmelden und neu verbinden |
+| Antippen spielt nichts, fragt nur nach dem Lautsprecher | Kein verfügbarer Lautsprecher gewählt – siehe „Der Echo Show als Lautsprecher“ |
+| Webplayer fehlt in der Liste | Echo Radio am Echo öffnen, einmal **Musik** antippen, dann **Liste aktualisieren**; ggf. am Echo neu anmelden |
+| Einzelne Funktionen gehen nicht | **Verbindung testen** – die Liste zeigt pro Befehl ✓ oder ✗ mit Fehlermeldung |
+
+Im Protokoll (`adb logcat -s EchoRadio:*`) stehen alle Befehle an Music Assistant mit Antwort
+(„MA …“), die Lautsprecher („MA-Player: …“) und die Meldungen des Webplayers („MA-Web: …“).

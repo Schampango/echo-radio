@@ -174,6 +174,12 @@ Diese Adresse am Computer oder Handy im selben WLAN öffnen. Dort richtest du Kn
 Sprachbefehle, Klang und Display bequem ein. Wie, steht in der
 [Bedienungsanleitung](BEDIENUNGSANLEITUNG.md).
 
+### 4.6 Music Assistant (optional)
+
+Wer [Music Assistant](https://music-assistant.io) ab Version 2.10 im Netz hat, verbindet es in der
+Weboberfläche unter **🎵 Music Assistant** und meldet am Echo einmalig den Webplayer an. Die Schritte
+stehen in der [Bedienungsanleitung, Abschnitt 10](BEDIENUNGSANLEITUNG.md#10-musik-über-music-assistant).
+
 ---
 
 ## 5. Aktualisieren
@@ -218,6 +224,7 @@ Danach fragt Android beim nächsten Druck auf Home nach einem anderen Startbilds
 | Kein roter Rand über anderen Apps | Berechtigung „Über anderen Apps einblenden“ (4.1), danach 🎤 einmal aus- und einschalten |
 | Sender spielt nicht | Stream-Adresse im Browser testen; als Art „Sender suchen“ wählen und den Namen eintragen |
 | Weboberfläche nicht erreichbar | Gleiches WLAN? Adresse im Bearbeiten-Modus am Echo ablesen; Port 8080 |
+| Musik-Popup spielt nicht | Lautsprecher gewählt? Webplayer am Echo angemeldet? Siehe [Abschnitt 10 der Bedienungsanleitung](BEDIENUNGSANLEITUNG.md#10-musik-über-music-assistant) |
 | Display geht trotzdem aus | Die App muss vorne sein; in anderen Apps gilt die normale Bildschirmzeit von Android |
 
 **Protokoll ansehen** (hilft bei jeder Fehlersuche):
