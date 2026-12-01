@@ -18,11 +18,14 @@ final class AppSettings {
     private static final String RETURN_MINUTES = "return_minutes";
     private static final String SHOW_CLOCK = "show_clock";
     private static final String IDLE_MODE = "idle_mode";
+    private static final String CLOCK_SECONDS = "clock_seconds";
 
     /** Was nach Ablauf der Zeit passiert. */
     static final String IDLE_CLOCK = "clock";
     static final String IDLE_DIM = "dim";
     static final String IDLE_OFF = "off";
+    /** Beim Abspielen Uhr, sonst (und nach Stopp) Beleuchtung aus. */
+    static final String IDLE_AUTO = "auto";
     private static final String NIGHT_ENABLED = "night_enabled";
     private static final String NIGHT_START = "night_start";
     private static final String NIGHT_END = "night_end";
@@ -37,8 +40,10 @@ final class AppSettings {
     final int returnMinutes;
     /** Im abgedunkelten Zustand Uhr und laufenden Titel zeigen. */
     final boolean showClock;
-    /** clock = Uhr zeigen, dim = abdunkeln, off = Beleuchtung ganz aus. */
+    /** clock = Uhr zeigen, dim = abdunkeln, off = Beleuchtung ganz aus, auto = je nach Wiedergabe. */
     final String idleMode;
+    /** Nur bei auto: waehrend der Wiedergabe nach so vielen Sekunden die Uhr zeigen, 0 = nie. */
+    final int clockSeconds;
     /** Display nachts ganz ausschalten. */
     final boolean nightEnabled;
     /** Beginn und Ende der Nacht in Minuten nach Mitternacht (z. B. 120 = 02:00). */
@@ -49,15 +54,17 @@ final class AppSettings {
     /** Hintergrundbild abdunkeln, 0..80 %. */
     final int bgDim;
 
-    private AppSettings(int dimSeconds, int dimLevel, int returnMinutes, String idleMode,
+    private AppSettings(int dimSeconds, int dimLevel, int returnMinutes, String idleMode, int clockSeconds,
                         boolean nightEnabled, int nightStart, int nightEnd, int bgColor, int bgDim) {
         this.bgColor = 0xFF000000 | bgColor;
         this.bgDim = clamp(bgDim, 0, 80);
         this.dimSeconds = clamp(dimSeconds, 0, 3600);
         this.dimLevel = clamp(dimLevel, 0, 100);
         this.returnMinutes = clamp(returnMinutes, 0, 240);
-        this.idleMode = IDLE_DIM.equals(idleMode) || IDLE_OFF.equals(idleMode) ? idleMode : IDLE_CLOCK;
-        this.showClock = IDLE_CLOCK.equals(this.idleMode);
+        this.idleMode = IDLE_DIM.equals(idleMode) || IDLE_OFF.equals(idleMode) || IDLE_AUTO.equals(idleMode)
+                ? idleMode : IDLE_CLOCK;
+        this.showClock = IDLE_CLOCK.equals(this.idleMode) || IDLE_AUTO.equals(this.idleMode);
+        this.clockSeconds = clamp(clockSeconds, 0, 3600);
         this.nightEnabled = nightEnabled;
         this.nightStart = clamp(nightStart, 0, 1439);
         this.nightEnd = clamp(nightEnd, 0, 1439);
@@ -69,6 +76,7 @@ final class AppSettings {
                 p.contains(IDLE_MODE) ? p.getString(IDLE_MODE, IDLE_CLOCK)
                         // Aeltere Einstellungen: Uhr-Schalter und 0 % ergaben die Wahl
                         : legacyIdle(p.getBoolean(SHOW_CLOCK, true), p.getInt(DIM_LEVEL, 5)),
+                p.getInt(CLOCK_SECONDS, 30),
                 p.getBoolean(NIGHT_ENABLED, false), p.getInt(NIGHT_START, 120), p.getInt(NIGHT_END, 480),
                 p.getInt(BG_COLOR, Color.WHITE), p.getInt(BG_DIM, 20));
     }
@@ -83,6 +91,7 @@ final class AppSettings {
                 o.has("idleMode") ? o.optString("idleMode")
                         : o.has("showClock") ? legacyIdle(o.optBoolean("showClock"), o.optInt("dimLevel", old.dimLevel))
                         : old.idleMode,
+                o.optInt("clockSeconds", old.clockSeconds),
                 o.optBoolean("nightEnabled", old.nightEnabled),
                 parseTime(o.opt("nightStart"), old.nightStart),
                 parseTime(o.opt("nightEnd"), old.nightEnd),
@@ -93,6 +102,7 @@ final class AppSettings {
                 .putInt(DIM_LEVEL, s.dimLevel)
                 .putInt(RETURN_MINUTES, s.returnMinutes)
                 .putString(IDLE_MODE, s.idleMode)
+                .putInt(CLOCK_SECONDS, s.clockSeconds)
                 .putBoolean(NIGHT_ENABLED, s.nightEnabled)
                 .putInt(NIGHT_START, s.nightStart)
                 .putInt(NIGHT_END, s.nightEnd)
@@ -111,6 +121,7 @@ final class AppSettings {
                 .put("returnMinutes", returnMinutes)
                 .put("showClock", showClock)
                 .put("idleMode", idleMode)
+                .put("clockSeconds", clockSeconds)
                 .put("nightEnabled", nightEnabled)
                 .put("nightStart", formatTime(nightStart))
                 .put("nightEnd", formatTime(nightEnd))
@@ -150,6 +161,11 @@ final class AppSettings {
 
     boolean lightOffWhenIdle() {
         return IDLE_OFF.equals(idleMode);
+    }
+
+    /** Uhr beim Abspielen, Beleuchtung aus ohne Wiedergabe. */
+    boolean auto() {
+        return IDLE_AUTO.equals(idleMode);
     }
 
     static int parseColor(String hex, int fallback) {

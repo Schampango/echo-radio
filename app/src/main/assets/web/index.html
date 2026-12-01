@@ -208,14 +208,17 @@
 <div class="settings hidden" id="settings">
   <div class="panel">
     <h2>Display</h2>
-    <div class="field"><label for="dimSeconds">Ohne Berührung nach</label>
-      <select id="dimSeconds"></select></div>
-    <div class="field"><label for="idleMode">… soll das Display</label>
+    <div class="field"><label for="idleMode">Ohne Berührung soll das Display</label>
       <select id="idleMode">
+        <option value="auto">automatisch: beim Abspielen Uhr, sonst Beleuchtung aus</option>
         <option value="clock">Uhr und laufenden Titel zeigen</option>
         <option value="dim">nur abdunkeln</option>
         <option value="off">Beleuchtung ganz aus (Antippen weckt)</option>
       </select></div>
+    <div class="field" id="clockSecondsField"><label for="clockSeconds">Beim Abspielen Uhr zeigen nach</label>
+      <select id="clockSeconds"></select></div>
+    <div class="field"><label for="dimSeconds" id="dimSecondsLabel">nach</label>
+      <select id="dimSeconds"></select></div>
     <div class="field" id="dimLevelField"><label for="dimLevel">Helligkeit dabei: <b id="dimLevelText"></b></label>
       <input type="range" id="dimLevel" min="0" max="30" step="1"></div>
     <div class="field"><label><input type="checkbox" id="nightOn"> Display nachts ganz ausschalten</label>
@@ -223,7 +226,7 @@
         bis <input type="time" id="nightEnd" class="input" style="width:auto"></div></div>
     <div class="eq-row" style="width:100%">
       <button class="btn small" id="blTest">Beleuchtung testen (3 s aus)</button>
-      <span class="note" style="margin:0">Nachts und bei „Beleuchtung ganz aus“ geht das Licht ganz aus; Antippen weckt das Display.</span>
+      <span class="note" style="margin:0">Nachts, bei „Beleuchtung ganz aus“ und bei „automatisch“ ohne Wiedergabe geht das Licht ganz aus; Antippen weckt das Display.</span>
     </div>
     <p class="note warn hidden" id="nightHint" style="width:100%;margin:0">Beim ersten Ausschalten fragt der Echo
       „USB-Debugging zulassen?“ – „Immer zulassen“ anhaken und OK. „ADB über Netzwerk“ muss in den Entwickleroptionen an sein.
@@ -906,9 +909,12 @@ const DIM_CHOICES = [0, 15, 30, 60, 120, 300, 600, 1800];
 const RETURN_CHOICES = [0, 1, 2, 5, 10, 30, 60];
 const dimName = (s) => s === 0 ? "nie" : s < 60 ? s + " Sekunden" : (s / 60) + (s === 60 ? " Minute" : " Minuten");
 const returnName = (m) => m === 0 ? "nie" : m + (m === 1 ? " Minute" : " Minuten");
-const levelName = (v) => +v === 0 ? ($("idleMode").value === "clock" ? "minimal" : "schwarz") : v + " %";
+const levelName = (v) => +v === 0 ? (["clock", "auto"].includes($("idleMode").value) ? "minimal" : "schwarz") : v + " %";
 function showIdle() {
+  const auto = $("idleMode").value === "auto";
   $("dimLevelField").style.display = $("idleMode").value === "off" ? "none" : "";
+  $("clockSecondsField").style.display = auto ? "" : "none";
+  $("dimSecondsLabel").textContent = auto ? "Ohne Wiedergabe / nach Stopp Beleuchtung aus nach" : "… und zwar nach";
   $("dimLevelText").textContent = levelName($("dimLevel").value);
 }
 
@@ -922,6 +928,7 @@ async function loadSettings() {
   try {
     const s = await api("GET", "/api/settings");
     fillSelect($("dimSeconds"), DIM_CHOICES, dimName, s.dimSeconds);
+    fillSelect($("clockSeconds"), DIM_CHOICES, dimName, s.clockSeconds ?? 30);
     fillSelect($("returnMinutes"), RETURN_CHOICES, returnName, s.returnMinutes);
     $("idleMode").value = s.idleMode || (s.showClock === false ? (+s.dimLevel === 0 ? "off" : "dim") : "clock");
     renderBackground(s);
@@ -947,6 +954,7 @@ async function saveSettings() {
       dimLevel: +$("dimLevel").value,
       returnMinutes: +$("returnMinutes").value,
       idleMode: $("idleMode").value,
+      clockSeconds: +$("clockSeconds").value,
       nightEnabled: $("nightOn").checked,
       nightStart: $("nightStart").value,
       nightEnd: $("nightEnd").value,
@@ -966,13 +974,14 @@ $("displayBtn").addEventListener("click", () => {
   if (!box.classList.contains("hidden")) loadSettings();
 });
 $("dimSeconds").addEventListener("change", saveSettings);
+$("clockSeconds").addEventListener("change", saveSettings);
 $("returnMinutes").addEventListener("change", saveSettings);
 $("dimLevel").addEventListener("input", () => { $("dimLevelText").textContent = levelName($("dimLevel").value); });
 $("dimLevel").addEventListener("change", saveSettings);
 // ------------------------------------------------------------ Beleuchtung
 
 function showBacklight(s) {
-  const needed = s.nightEnabled || s.idleMode === "off";
+  const needed = s.nightEnabled || s.idleMode === "off" || s.idleMode === "auto";
   $("nightHint").classList.toggle("hidden", !needed || s.backlightWorks !== false);
   $("blState").textContent = s.backlightState || "";
 }

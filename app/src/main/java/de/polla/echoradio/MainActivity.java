@@ -136,6 +136,11 @@ public class MainActivity extends Activity {
     /** Display wurde nur fuer einen Sprachbefehl aufgeweckt. */
     private boolean voiceWake;
     private final Runnable dimNow = this::dim;
+    /** Bei "Automatisch": abgedunkelt mit Beleuchtung aus statt Uhr. */
+    private boolean idleOff;
+    /** Zuletzt gesehener Wiedergabe-Zustand (fuer Uhr nach Stopp). */
+    private boolean lastPlaying;
+    private final Runnable playbackSettled = this::onPlaybackSettled;
     /** Nachtschaltung aktiv: statt abzudunkeln wird das Display ausgeschaltet. */
     private boolean night;
     /** Nachts so lange an, nachdem jemand das Display eingeschaltet hat (wenn Abdunkeln "nie"). */
@@ -201,6 +206,9 @@ public class MainActivity extends Activity {
                 reloadTiles();
             } else {
                 refresh();
+                // Kurz warten: beim Senderwechsel ist die Wiedergabe nur einen Moment "aus"
+                ticker.removeCallbacks(playbackSettled);
+                ticker.postDelayed(playbackSettled, 1200);
             }
         }
     };
@@ -212,6 +220,7 @@ public class MainActivity extends Activity {
         knownRevision = TileStore.revision(this);
         settings = AppSettings.load(this);
         night = NightMode.isNight(settings);
+        lastPlaying = playing();
         // Wecker der Nachtschaltung (gehen bei jedem Neustart verloren)
         NightMode.schedule(this);
         // War das Licht beim letzten Beenden aus, wieder einschalten
@@ -316,15 +325,57 @@ public class MainActivity extends Activity {
         ticker.removeCallbacks(dimNow);
         if (dimmed) {
             dimmed = false;
+            idleOff = false;
             applyBrightness();
         }
         scheduleDim(dimDelaySeconds() * 1000L);
+    }
+
+    private static boolean playing() {
+        return PlayerService.currentId != null;
+    }
+
+    /**
+     * Wiedergabe hat begonnen oder aufgehoert. Bei "Automatisch":
+     * Stopp zeigt sofort die Uhr, die Beleuchtung geht nach der eingestellten Zeit aus;
+     * startet die Wiedergabe bei ausgeschalteter Beleuchtung, erscheint die Uhr.
+     */
+    private void onPlaybackSettled() {
+        boolean now = playing();
+        if (now == lastPlaying) {
+            return;
+        }
+        lastPlaying = now;
+        boolean popup = musicPopup != null && musicPopup.isShowing();
+        if (!settings.auto() || night || editMode || popup) {
+            if (!dimmed) {
+                scheduleDim(dimDelaySeconds() * 1000L);
+            }
+            return;
+        }
+        if (now) {
+            if (dimmed && idleOff) {
+                idleOff = false;
+                applyBrightness();
+            } else if (!dimmed) {
+                scheduleDim(dimDelaySeconds() * 1000L);
+            }
+        } else {
+            dimmed = true;
+            idleOff = false;
+            applyBrightness();
+            scheduleDim(settings.dimSeconds * 1000L);
+        }
     }
 
     /** Nachts wird auch bei "Abdunkeln: nie" wieder ausgeschaltet. */
     private int dimDelaySeconds() {
         if (night && settings.dimSeconds == 0) {
             return NIGHT_ON_SECONDS;
+        }
+        if (settings.auto() && !night && !dimmed && playing()) {
+            // Waehrend der Wiedergabe kommt zuerst die Uhr
+            return settings.clockSeconds;
         }
         return settings.dimSeconds;
     }
@@ -346,7 +397,16 @@ public class MainActivity extends Activity {
             // Popup schliessen, damit Uhr bzw. dunkles Display sichtbar werden
             musicPopup.dismiss();
         }
-        if (!dimmed && dimDelaySeconds() > 0) {
+        if (dimmed) {
+            // Bei "Automatisch" folgt auf die Uhr (nach Stopp) die ausgeschaltete Beleuchtung
+            if (settings.auto() && !playing()) {
+                idleOff = true;
+            }
+            applyBrightness();
+            return;
+        }
+        if (dimDelaySeconds() > 0) {
+            idleOff = settings.auto() && !playing();
             dimmed = true;
             applyBrightness();
         }
@@ -354,7 +414,7 @@ public class MainActivity extends Activity {
 
     /** Beleuchtung ganz aus: nachts, oder abgedunkelt mit 0 % und ohne Uhr. */
     private boolean wantsLightOff() {
-        return dimmed && (night || settings.lightOffWhenIdle());
+        return dimmed && (night || settings.lightOffWhenIdle() || (settings.auto() && idleOff));
     }
 
     private void applyBrightness() {
@@ -424,9 +484,9 @@ public class MainActivity extends Activity {
             ticker.removeCallbacks(dimNow);
         } else if (voiceWake) {
             voiceWake = false;
-            scheduleDim(Math.min(VOICE_WAKE_MS, settings.dimSeconds * 1000L));
+            scheduleDim(Math.min(VOICE_WAKE_MS, dimDelaySeconds() * 1000L));
         } else {
-            scheduleDim(settings.dimSeconds * 1000L);
+            scheduleDim(dimDelaySeconds() * 1000L);
         }
     }
 
@@ -1614,9 +1674,10 @@ public class MainActivity extends Activity {
         levelBar.setProgress(Math.min(30, sel[1]));
         // Was nach Ablauf der Zeit passiert
         TextView idleLabel = new TextView(this);
-        idleLabel.setText("Nach Ablauf der Zeit:");
+        idleLabel.setText("Wenn das Display nicht berührt wird:");
         RadioGroup idleGroup = new RadioGroup(this);
         String[][] idleChoices = {
+                {AppSettings.IDLE_AUTO, "Automatisch: beim Abspielen Uhr, sonst Beleuchtung aus"},
                 {AppSettings.IDLE_CLOCK, "Uhr und laufenden Titel zeigen"},
                 {AppSettings.IDLE_DIM, "Nur abdunkeln"},
                 {AppSettings.IDLE_OFF, "Beleuchtung ganz aus (Antippen weckt)"}};
@@ -1674,17 +1735,28 @@ public class MainActivity extends Activity {
         });
         nightHint.setText(backlightHint());
 
+        // Nur bei "Automatisch": Uhr waehrend der Wiedergabe
+        TextView clockLabel = new TextView(this);
+        SeekBar clockBar = new SeekBar(this);
+        clockBar.setMax(DIM_CHOICES.length - 1);
+        clockBar.setProgress(nearest(DIM_CHOICES, settings.clockSeconds));
+
         TextView returnLabel = new TextView(this);
         SeekBar returnBar = new SeekBar(this);
         returnBar.setMax(RETURN_CHOICES.length - 1);
         returnBar.setProgress(sel[2]);
 
         Runnable labels = () -> {
-            dimLabel.setText("Abdunkeln nach: " + dimName(DIM_CHOICES[dimBar.getProgress()]));
+            boolean auto = AppSettings.IDLE_AUTO.equals(idleSel[0]);
+            dimLabel.setText((auto ? "Ohne Wiedergabe bzw. nach Stopp Beleuchtung aus nach: " : "Abdunkeln nach: ")
+                    + dimName(DIM_CHOICES[dimBar.getProgress()]));
+            clockLabel.setText("Beim Abspielen Uhr zeigen nach: " + dimName(DIM_CHOICES[clockBar.getProgress()]));
+            clockLabel.setVisibility(auto ? View.VISIBLE : View.GONE);
+            clockBar.setVisibility(auto ? View.VISIBLE : View.GONE);
             boolean off = AppSettings.IDLE_OFF.equals(idleSel[0]);
             levelLabel.setText("Helligkeit dabei: "
                     + (levelBar.getProgress() == 0
-                    ? (AppSettings.IDLE_CLOCK.equals(idleSel[0]) ? "minimal" : "schwarz")
+                    ? (AppSettings.IDLE_CLOCK.equals(idleSel[0]) || auto ? "minimal" : "schwarz")
                     : levelBar.getProgress() + " %"));
             // Bei "Beleuchtung aus" gibt es keine Helligkeit einzustellen
             levelLabel.setVisibility(off ? View.GONE : View.VISIBLE);
@@ -1708,6 +1780,7 @@ public class MainActivity extends Activity {
         };
         dimBar.setOnSeekBarChangeListener(l);
         levelBar.setOnSeekBarChangeListener(l);
+        clockBar.setOnSeekBarChangeListener(l);
         returnBar.setOnSeekBarChangeListener(l);
         idleGroup.setOnCheckedChangeListener((g, id) -> {
             View rb = g.findViewById(id);
@@ -1717,7 +1790,8 @@ public class MainActivity extends Activity {
             labels.run();
         });
 
-        for (View v : new View[]{dimLabel, dimBar, idleLabel, idleGroup, levelLabel, levelBar, returnLabel, returnBar,
+        for (View v : new View[]{idleLabel, idleGroup, clockLabel, clockBar, dimLabel, dimBar, levelLabel, levelBar,
+                returnLabel, returnBar,
                 nightBox, nightRow, nightHint, grantButton}) {
             if (v instanceof TextView && v != grantButton) {
                 ((TextView) v).setTextSize(TypedValue.COMPLEX_UNIT_SP, v == nightHint ? 15 : 18);
@@ -1745,6 +1819,7 @@ public class MainActivity extends Activity {
                                 .put("dimLevel", levelBar.getProgress())
                                 .put("returnMinutes", RETURN_CHOICES[returnBar.getProgress()])
                                 .put("idleMode", idleSel[0])
+                                .put("clockSeconds", DIM_CHOICES[clockBar.getProgress()])
                                 .put("nightEnabled", nightBox.isChecked())
                                 .put("nightStart", nightTimes[0])
                                 .put("nightEnd", nightTimes[1]));
